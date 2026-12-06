@@ -12,6 +12,9 @@ VEX IQ (2nd gen) robot code, written in VEXcode IQ.
 | `lift_drive/original_lift.iqblocks` | Original lift driver control (Blocks) | 2 |
 | `pneu_drive/current_pneu.iqblocks` | Pneumatic robot driver control (Blocks) | 1 |
 | `pneu_drive/original_penumatric.iqblocks` | Original pneumatic driver control (Blocks) | 1 |
+| `sling_auto/sling_auto.iqcpp` | Sling robot autonomous (C++) | 2 |
+| `sling_drive/sling_drive.iqcpp` | Sling robot driver control (C++) | 1 |
+| `sling_drive/sling_drive.iqblocks` | Sling robot driver control (Blocks) | 1 |
 
 Slots are numbered as VEXcode shows them (1 to 8). The project file stores one
 less: its `"slot"` field is 0 for slot 1 and 7 for slot 8.
@@ -103,3 +106,27 @@ The TouchLED shows what the robot is doing, and a press does the next step:
   the robot is running always stops it at once.
 - The joystick drives the robot when the LED is green or red, but not while it
   is blue or orange.
+
+## Running `sling_auto` on the robot
+
+A bumper switch on port 2 starts and stops runs. A TouchLED on port 3 is
+optional: if it is plugged in, it works like the bumper and shows the colours
+below. The screen always shows the state.
+
+| Screen | LED | Press |
+| --- | --- | --- |
+| CALIBRATING (about 2 s); keep the robot still | Blue | Ignored |
+| READY | Green | Starts the countdown |
+| STARTING: the run starts 1 s after you let go | Yellow | Cancels the countdown |
+| RUNNING | Orange | Stops the run at once |
+| DONE: time report | Red | Starts the countdown for the next run |
+| STOPPED: time report | Red | Recalibrates (blue, then green) |
+
+- `RUN_MODE` at the top of the code picks what a run does: your route
+  (`route()`), a 500 mm drive test, or a 90 degree turn test. Use the tests
+  first to tune the robot (see the notes at the top of the code).
+- On the READY screen, the Brain's check button zeroes the readings. Then
+  push the robot through a route step by hand (the wheels turn freely): the
+  screen shows the heading change and how far each wheel rolled, in mm. On the
+  report screen, the check button goes back to READY.
+- There is no joystick driving in `sling_auto`.
