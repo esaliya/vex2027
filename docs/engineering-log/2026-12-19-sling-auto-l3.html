@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Engineering log: sling_auto L3 work, 19 Dec 2026</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+         max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1d1d1f;
+         line-height: 1.5; }
+  h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+  h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 2px solid #ddd;
+       padding-bottom: 0.2rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.4rem; }
+  .meta { color: #555; margin-top: 0; }
+  .entry { border-left: 4px solid #4a7bd0; padding: 0.2rem 0 0.2rem 1rem;
+           margin: 1.2rem 0; }
+  .entry.rejected { border-left-color: #c0504d; }
+  .label { font-weight: 600; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 0.92em;
+         background: #f2f2f4; padding: 0 0.25em; border-radius: 3px; }
+  pre { background: #f6f6f8; border: 1px solid #e2e2e6; border-radius: 6px;
+        padding: 0.8rem; overflow-x: auto; font-size: 0.88em; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 0.6rem 0; }
+  th, td { border: 1px solid #d6d6da; padding: 0.35rem 0.6rem; text-align: left;
+           vertical-align: top; }
+  th { background: #f2f2f4; }
+  .status-tested { color: #1e7b34; font-weight: 600; }
+  .status-pending { color: #a15c00; font-weight: 600; }
+  ul { margin-top: 0.3rem; }
+  @media print { body { margin: 0; max-width: none; } .entry { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<h1>Engineering log: sling robot autonomous (L3 route)</h1>
+<p class="meta">Date: 19 December 2026 &middot; Program: <code>sling_auto/sling_auto.iqcpp</code> (VEXcode IQ, C++) &middot; Branch: <code>dec6-comp</code></p>
+
+<h2>Starting point</h2>
+<p>
+At the start of the day, <code>sling_auto</code> already ran two routes in order, one per
+button press: <b>L4</b> (score the preloaded bag, then pick up a floor bag and score it)
+and <b>L3</b> (pick up a bag and shoot it with the slingshot). Runs were started with a
+bumper switch on port 2, after a 1 second countdown. A match clock stopped everything at
+the time limit.
+</p>
+<p>
+Today's goal was to get <b>L3</b> working well: faster, and shooting at the right moment.
+We also changed the start button to a TouchLED.
+</p>
+
+<h2>Changes, in the order we made them</h2>
+
+<div class="entry">
+<h3>1. Start button: bumper switch replaced by a TouchLED</h3>
+<p><span class="label">What changed:</span> The bumper switch on port 2 was taken off the
+robot and a TouchLED was put on port 2. In the code, the bumper was removed, and the
+TouchLED (previously expected on port 3) now uses port 2. The TouchLED does everything
+the bumper did: touch to start, touch to stop.</p>
+<p><span class="label">Why:</span> The TouchLED can show colours, so the drive team can
+see what the robot is doing and what it expects next without reading the Brain screen.</p>
+</div>
+
+<div class="entry">
+<h3>2. TouchLED colours show the robot's state</h3>
+<table>
+  <tr><th>When</th><th>TouchLED</th></tr>
+  <tr><td>Calibrating the inertial sensor (keep the robot still)</td><td>Red</td></tr>
+  <tr><td>Ready to start L4 (the first route)</td><td>Green</td></tr>
+  <tr><td>L4 done: put the robot in place for L3, then touch</td><td>Purple, blinking</td></tr>
+  <tr><td>Running a route (touch to stop)</td><td>White</td></tr>
+  <tr><td>Match over: touch to start a new match from L4</td><td>Green</td></tr>
+  <tr><td>Inertial sensor error: touch to recalibrate</td><td>Red, blinking</td></tr>
+</table>
+<p><span class="label">Why:</span> Each colour matches one action for the drive team.
+Blinking purple stands out, because that's the moment someone has to reposition the robot.</p>
+<p><span class="label">How:</span> One function (<code>updateLedForState</code>) picks the
+colour from the robot's state, so the colour can't get out of step with what the robot is
+doing. The blinking is done in our own code, not with VEX's <code>setBlink</code>. The VEX
+documentation says <code>off()</code> does not stop a <code>setBlink</code>, so doing it
+ourselves means changing colour always ends the blink cleanly.</p>
+</div>
+
+<div class="entry">
+<h3>3. Removed the 1 second countdown</h3>
+<p><span class="label">What changed:</span> Touching the LED on green or purple now starts
+the route straight away. Before, the LED turned yellow and the robot waited 1 second after
+the button was released.</p>
+<p><span class="label">Why:</span> The countdown wasted a second of match time on every
+route.</p>
+<p><span class="label">Safety kept:</span> A touch while the LED is white still stops the
+robot at once. The touch that starts a run has to be released before another touch can
+stop it. For 0.5 s after a run ends, touches are ignored, so a double tap on "stop" can't
+start the next route by accident.</p>
+</div>
+
+<div class="entry">
+<h3>4. L4 switched off while we work on L3</h3>
+<p><span class="label">What changed:</span> L4 was commented out of the route list, so
+every touch runs L3.</p>
+<p><span class="label">Why:</span> This lets us test L3 again and again without running L4
+first. While L4 is off, every L3 run counts as a whole match, and the LED is green (not
+purple) before each run.</p>
+<p><span class="label">To undo:</span> Remove the <code>//</code> in front of
+<code>{"L4", routeL4},</code> in the <code>ROUTES</code> list.</p>
+</div>
+
+<div class="entry">
+<h3>5. Found the cause of the delay at the start of L3</h3>
+<p><span class="label">Observation (on the robot):</span> After touching green, there was a
+noticeable delay before the robot started driving.</p>
+<p><span class="label">Cause:</span> L3 started with <code>liftUp()</code>, which waits
+until the lift reaches the top before going on to the next step. That takes about
+1 second, or up to 3 seconds if the lift can't reach exactly &minus;680&deg;. A second,
+smaller delay came from a step that lowered the lift before every route. If the lift was
+already up, L3 would lower it and then raise it again.</p>
+<p><span class="label">Fixes:</span></p>
+<ul>
+  <li>Added <code>startLiftUp()</code>, which sends the lift up and doesn't wait.
+      (This was later replaced by change 8.)</li>
+  <li>Removed the "lower the lift before every route" step. The lift helpers go to fixed
+      positions, so routes don't need the lift lowered first.</li>
+</ul>
+</div>
+
+<div class="entry">
+<h3>6. Every motor goes loose when a run ends</h3>
+<p><span class="label">What changed:</span> When a run ends, whether it finished, was
+stopped with a touch, or ran out of time, every motor is set to coast: the drive, lift,
+intake and slingshot. Before, some motors braked or held.</p>
+<p><span class="label">Why:</span> Requested by the team. Loose motors make it easy to move
+the robot by hand afterwards, and nothing keeps pushing after a stop.</p>
+<p><span class="label">Side effects:</span> The robot rolls a little after a stop, and the
+lift drops.</p>
+</div>
+
+<div class="entry">
+<h3>7. Question: can the code tell if the lift is already up?</h3>
+<p><span class="label">Answer:</span> While the program is running, yes. The lift motor
+counts its own rotation, even when it is loose and falling. But the count starts from
+wherever the lift was when the program started. If the program is started with the lift
+up, the code treats "up" as "down", and every lift position is off by about 680&deg;.</p>
+<p><span class="label">Decision:</span> Always start the program with the lift all the way
+down. Two other options were considered but not built: finding the bottom at startup
+(drive the lift down until it stalls), and adding a switch at the bottom of the lift.
+Change 8 also makes L3 independent of this problem.</p>
+</div>
+
+<div class="entry">
+<h3>8. Lift goes up until it stops, as a separate task, and the intake starts after</h3>
+<p><span class="label">What changed:</span> L3 now starts with
+<code>raiseLiftThenIntake()</code>. This starts a separate task, so the robot can drive at
+the same time. The task:</p>
+<ol>
+  <li>spins the lift up at full speed, without using its position reading;</li>
+  <li>after 0.25 s, watches the lift's speed. When the lift turns slower than 5 rpm for
+      5 readings in a row (about 50 ms), it has reached the top;</li>
+  <li>holds the lift there, then starts the intake. This is the intake's first start in
+      L3.</li>
+</ol>
+<p><span class="label">Why:</span></p>
+<ul>
+  <li>The lift's position reading can be wrong (see change 7). Detecting when the lift stops
+      moving works wherever it started, including when it is already up: then it stops
+      straight away.</li>
+  <li>Running it as a separate task means the robot doesn't wait for the lift before
+      driving.</li>
+  <li>The team wanted the intake to start only once the lift is up.</li>
+</ul>
+<p><span class="label">Safety:</span> If the lift never stops within 3 s, the task holds it
+anyway, starts the intake, and counts <code>l</code> on the report. A stop touch, time up,
+or the end of the run also stops the lift task.</p>
+<p><span class="label">Settings to tune:</span> <code>LIFT_STALL_RPM</code> (5),
+<code>LIFT_STALL_CHECKS</code> (5), <code>LIFT_STALL_SPINUP_MS</code> (250),
+<code>LIFT_RAISE_TIMEOUT_MS</code> (3000).</p>
+</div>
+
+<div class="entry">
+<h3>9. Shoot when a sensor sees the bag, not after a fixed wait</h3>
+<p><span class="label">What changed:</span> We added a Distance Sensor (2nd gen) on port 3
+and an Optical Sensor on port 5. L3 now uses <code>shootWhenReady()</code>, which shoots as
+soon as either sensor sees the bag:</p>
+<ul>
+  <li>the Distance Sensor sees an object closer than <code>SHOOT_DISTANCE_IN</code>; or</li>
+  <li>the Optical Sensor reports an object near.</li>
+</ul>
+<p><span class="label">Why:</span> A fixed wait is either too short (the robot shoots before
+the bag is loaded) or too long (match time is wasted). Waiting for the sensors shoots at
+the right moment.</p>
+<p><span class="label">Safety and checks:</span></p>
+<ul>
+  <li>The distance only counts when the sensor actually reports an object, so an unplugged
+      or blind sensor can't fire the slingshot by reading 0.</li>
+  <li>If neither sensor sees the bag within <code>SHOOT_WAIT_TIMEOUT_MS</code>, the robot
+      shoots anyway and counts <code>w</code> on the report.</li>
+  <li>Row 4 of the READY screen shows the live readings (<code>D</code> = distance in
+      inches, <code>N</code> = optical "near"), so we can tune the threshold with the bag
+      in place.</li>
+</ul>
+<p><span class="label">Tuning by the team:</span> The threshold started at 5.5 in and was
+changed to 3.0 in. The wait limit was changed from 3 s to 2 s.</p>
+</div>
+
+<div class="entry">
+<h3>10. Faster driving in L3: <code>driveFast()</code></h3>
+<p><span class="label">Observation (on the robot):</span> L3 still drove slowly, even with
+speed set to 100%.</p>
+<p><span class="label">Cause:</span> <code>driveStraight()</code> is built for accuracy:</p>
+<ul>
+  <li>it takes about 0.4 s to speed up;</li>
+  <li>it slows down over the last 100 mm;</li>
+  <li>it waits for the robot to be still before starting.</li>
+</ul>
+<p>On a 120 mm drive it never got near full speed, peaking at roughly half.</p>
+<p><span class="label">Fix:</span> Added <code>driveFast()</code>, with the same arguments as
+<code>driveStraight()</code>. Both wheels run at the chosen speed for the whole distance,
+then brake. L3's two drives now use it at 100%.</p>
+<p><span class="label">Trade-off:</span> It is quicker but less exact. It can overshoot a
+little, and it doesn't correct its heading. That's fine for short drives like L3's.</p>
+<p><span class="label">Note:</span> 100% is the most speed the code can ask for. Going
+faster would need hardware changes: drive gearing, a fully charged battery, a lighter
+robot.</p>
+</div>
+
+<div class="entry rejected">
+<h3>11. Pickup wait: tried a sensor wait, replaced with a short pause</h3>
+<p><span class="label">First try:</span> We replaced the fixed 1 s wait at the bag with
+<code>waitForBag()</code>: wait until a sensor sees the bag (at most 1 s), then back up.</p>
+<p><span class="label">Why we changed it back:</span> The sensors see the bag when it
+reaches the <b>shooter</b>, not when it is picked up. The robot doesn't need to wait that
+long: once the conveyor has grabbed the bag, it can back up while the conveyor carries the
+bag the rest of the way.</p>
+<p><span class="label">Final version:</span> After driving to the bag, wait
+<code>L3_GRAB_MS</code> (300 ms) for the conveyor to grab it, then back up. Only the shot
+waits for the sensors.</p>
+</div>
+
+<h2>L3 route at the end of the day</h2>
+<pre><code>void routeL3() {
+  raiseLiftThenIntake();          // lift up until it stops, then intake on (separate task)
+  const double L3_BAG_MM = 120;   // how far the bag is
+  const double L3_SPEED = 100;    // percent
+  const int L3_GRAB_MS = 300;     // time for the conveyor to grab the bag
+  driveFast(forward, L3_BAG_MM, 2000, L3_SPEED, true);
+  pauseMs(L3_GRAB_MS);            // let the conveyor grab the bag
+  driveFast(reverse, L3_BAG_MM+40, 2000, L3_SPEED, true);
+  shootWhenReady();               // shoot as soon as a sensor sees the bag
+  markSplit();
+}</code></pre>
+<p>A second pickup-and-shoot was in L3 earlier; it is commented out for now.</p>
+
+<h2>Settings changed by the team during testing</h2>
+<table>
+  <tr><th>Setting</th><th>Value</th><th>Was</th></tr>
+  <tr><td><code>L3_BAG_MM</code> (distance to the bag)</td><td>120 mm</td><td>100 mm</td></tr>
+  <tr><td><code>L3_SPEED</code></td><td>100%</td><td>75%</td></tr>
+  <tr><td>Reverse after pickup</td><td><code>L3_BAG_MM + 40</code>, contact allowed</td><td><code>L3_BAG_MM + 20</code></td></tr>
+  <tr><td><code>SHOOT_DISTANCE_IN</code></td><td>3.0 in</td><td>5.5 in</td></tr>
+  <tr><td><code>SHOOT_WAIT_TIMEOUT_MS</code></td><td>2000 ms</td><td>3000 ms</td></tr>
+  <tr><td><code>MATCH_TIME_LIMIT_S</code></td><td>59 s</td><td>29 s</td></tr>
+</table>
+
+<h2>Testing status</h2>
+<table>
+  <tr><th>Item</th><th>Status</th></tr>
+  <tr><td>TouchLED start/stop and colours</td><td class="status-pending">To test</td></tr>
+  <tr><td>Instant start (no countdown)</td><td class="status-pending">To test</td></tr>
+  <tr><td>Start delay in L3 (changes 5 and 8)</td><td class="status-tested">Delay seen on the robot; fix to test</td></tr>
+  <tr><td>Lift stall detection and intake start</td><td class="status-pending">To test; tune the stall settings</td></tr>
+  <tr><td>Sensor-based shooting</td><td class="status-pending">To test; check <code>D</code>/<code>N</code> on the READY screen and <code>w</code> on the report</td></tr>
+  <tr><td><code>driveFast</code> speed</td><td class="status-tested">Slowness seen on the robot; fix to test; watch for overshoot</td></tr>
+  <tr><td>300 ms grab pause</td><td class="status-pending">To test; tune <code>L3_GRAB_MS</code></td></tr>
+</table>
+<p>Every code change was checked to compile (syntax only) on a computer before it was put
+into the VEXcode project. Only the robot can show whether the behaviour is right.</p>
+
+<h2>Next steps</h2>
+<ul>
+  <li>Test L3 end to end. Tune <code>L3_GRAB_MS</code>, <code>L3_BAG_MM</code> and the
+      lift stall settings.</li>
+  <li>If <code>w</code> shows on the report, the sensors aren't seeing the bag. Check where
+      it sits, and the 3.0 in threshold.</li>
+  <li>When L3 is reliable, turn L4 back on and test the full match: L4, reposition, L3.</li>
+  <li>Always start the program with the lift all the way down.</li>
+</ul>
+
+</body>
+</html>

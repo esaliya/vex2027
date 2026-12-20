@@ -12,7 +12,9 @@ VEX IQ (2nd gen) robot code, written in VEXcode IQ.
 | `lift_drive/original_lift.iqblocks` | Original lift driver control (Blocks) | 2 |
 | `pneu_drive/current_pneu.iqblocks` | Pneumatic robot driver control (Blocks) | 1 |
 | `pneu_drive/original_penumatric.iqblocks` | Original pneumatic driver control (Blocks) | 1 |
-| `sling_auto/sling_auto.iqcpp` | Sling robot autonomous (C++) | 2 |
+| `sling_auto/sling_auto.iqcpp` | Sling robot autonomous (C++) | 8 |
+| `sling_auto_kids/sling_auto_l3.iqcpp` | Practice copy of `sling_auto`: blank L3 route to fill in with simple motor functions (C++) | 6 |
+| `sling_auto_kids/sling_auto_l4.iqcpp` | Practice copy of `sling_auto`: blank L4 route to fill in with simple motor functions (C++) | 7 |
 | `sling_drive/sling_drive.iqcpp` | Sling robot driver control (C++) | 1 |
 | `sling_drive/sling_drive.iqblocks` | Sling robot driver control (Blocks) | 1 |
 
@@ -109,21 +111,34 @@ The TouchLED shows what the robot is doing, and a press does the next step:
 
 ## Running `sling_auto` on the robot
 
-A bumper switch on port 2 starts and stops runs. A TouchLED on port 3 is
-optional: if it is plugged in, it works like the bumper and shows the colours
-below. The screen always shows the state.
+A TouchLED on port 2 starts and stops runs, and its colour shows the state.
+The screen shows it too.
 
-| Screen | LED | Press |
+| Screen | TouchLED | Press |
 | --- | --- | --- |
-| CALIBRATING (about 2 s); keep the robot still | Blue | Ignored |
-| READY | Green | Starts the countdown |
-| STARTING: the run starts 1 s after you let go | Yellow | Cancels the countdown |
-| RUNNING | Orange | Stops the run at once |
-| DONE: time report | Red | Starts the countdown for the next run |
-| STOPPED: time report | Red | Recalibrates (blue, then green) |
+| CALIBRATING (about 2 s); keep the robot still | Red | Ignored |
+| READY, next route L4; one long note after calibrating | Green | Starts L4 at once |
+| Report after L4, two beeps: put the robot in place for L3 | Purple, blinking | Starts L3 at once |
+| RUNNING (L4 or L3) | White | Stops the run at once |
+| Report after the match (L3 done or time up) | Green | Starts a new match (L4) |
+| Inertial error | Red, blinking | Recalibrates |
 
-- `RUN_MODE` at the top of the code picks what a run does: your route
-  (`route()`), a 500 mm drive test, or a 90 degree turn test. Use the tests
+- The routes run in order, one per press: L4 (`routeL4()`), then L3
+  (`routeL3()`), then L4 again. When a run ends, finished or stopped, the
+  robot beeps twice: put it in place for the next route and press. The report
+  shows which route is next. To practise L3 on its own, set `FIRST_ROUTE` to 1.
+- Match clock: the first press of a match starts a clock, shown on the
+  screen. The match ends when L3 (the last route) ends, or when the clock
+  reaches `MATCH_TIME_LIMIT_S` (59 s): then everything stops at once, even
+  mid-route. At the end of a match every motor goes loose (coast), the report
+  shows `MATCH` or `TIME UP` with the time, and the next press starts a new
+  match from L4.
+- Whenever a run ends (finished, stopped with a touch, or out of time), every
+  motor goes loose: the robot rolls to a stop and the lift drops.
+- The lift position is counted from where the lift was when the program
+  started, so start the program with the lift all the way down.
+- `RUN_MODE` at the top of the code picks what a run does: the routes,
+  a 500 mm drive test, or a 90 degree turn test. Use the tests
   first to tune the robot (see the notes at the top of the code).
 - On the READY screen, the Brain's check button zeroes the readings. Then
   push the robot through a route step by hand (the wheels turn freely): the
