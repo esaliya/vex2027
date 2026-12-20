@@ -18,6 +18,7 @@ VEX IQ (2nd gen) robot code, written in VEXcode IQ.
 | `sling_auto_kids/sling_auto_l3_basic.iqcpp` | Same blank L3 route, to fill in with VEX motor commands directly (`spinFor`, `spin`, ...), to compare with the helpers (C++) | 3 |
 | `sling_auto_kids/sling_auto_l4_basic.iqcpp` | Same blank L4 route, to fill in with VEX motor commands directly, to compare with the helpers (C++) | 4 |
 | `sling_drive/sling_drive.iqcpp` | Sling robot driver control (C++) | 1 |
+| `teaching/basics.iqcpp` | Starter project for the C++ intro slides: just the brain and `Motor1` on port 1, empty `main()` (C++) | 5 |
 | `sling_drive/sling_drive.iqblocks` | Sling robot driver control (Blocks) | 1 |
 
 Slots are numbered as VEXcode shows them (1 to 8). The project file stores one
