@@ -132,10 +132,10 @@ The screen shows it too.
   shows which route is next. To practise L3 on its own, set `FIRST_ROUTE` to 1.
 - Match clock: the first press of a match starts a clock, shown on the
   screen. The match ends when L3 (the last route) ends, or when the clock
-  reaches `MATCH_TIME_LIMIT_S` (59 s): then everything stops at once, even
-  mid-route. At the end of a match every motor goes loose (coast), the report
-  shows `MATCH` or `TIME UP` with the time, and the next press starts a new
-  match from L4.
+  reaches `MATCH_TIME_LIMIT_S` (59.5 s): then everything stops at once, even
+  mid-route. L3 keeps fetching bags from the loader until then. At the end of
+  a match every motor goes loose (coast), the report shows `MATCH` or `TIME
+  UP` with the time, and the next press starts a new match from L4.
 - Whenever a run ends (finished, stopped with a touch, or out of time), every
   motor goes loose: the robot rolls to a stop and the lift drops.
 - The lift position is counted from where the lift was when the program
