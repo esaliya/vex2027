@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Engineering log: riding the wall, landing delay, stop retract, 22 Dec 2026</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+         max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1d1d1f;
+         line-height: 1.5; }
+  h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+  h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 2px solid #ddd;
+       padding-bottom: 0.2rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.4rem; }
+  .meta { color: #555; margin-top: 0; }
+  .entry { border-left: 4px solid #4a7bd0; padding: 0.2rem 0 0.2rem 1rem;
+           margin: 1.2rem 0; }
+  .entry.open { border-left-color: #c9a227; }
+  .label { font-weight: 600; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 0.92em;
+         background: #f2f2f4; padding: 0 0.25em; border-radius: 3px; }
+  pre { background: #f6f6f8; border: 1px solid #e2e2e6; border-radius: 6px;
+        padding: 0.8rem; overflow-x: auto; font-size: 0.88em; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 0.6rem 0; }
+  th, td { border: 1px solid #d6d6da; padding: 0.35rem 0.6rem; text-align: left;
+           vertical-align: top; }
+  th { background: #f2f2f4; }
+  .status-tested { color: #1e7b34; font-weight: 600; }
+  .status-pending { color: #a15c00; font-weight: 600; }
+  ul { margin-top: 0.3rem; }
+  @media print { body { margin: 0; max-width: none; } .entry { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<h1>Engineering log: riding the wall, landing delay, and stop retract</h1>
+<p class="meta">Date: 22 December 2026 &middot; Program: <code>sling_auto/sling_auto.iqcpp</code> (VEXcode IQ, C++) &middot; Branch: <code>dec6-comp</code></p>
+
+<h2>Starting point</h2>
+<p>
+L3 picked up bag 1, bag 2, then kept going back to the loader until 59.5&nbsp;s (see
+20 December). The team tested it on the robot and found three problems:
+</p>
+<ul>
+  <li>the intake waited for the lift;</li>
+  <li>the robot drifted away from the field edge;</li>
+  <li>shots went off before the bag had landed.</li>
+</ul>
+
+<h2>Changes, in the order we made them</h2>
+
+<div class="entry">
+<h3>1. Intake and lift start together</h3>
+<p><span class="label">What changed:</span> <code>raiseLiftThenIntake()</code> became
+<code>raiseLiftAndIntake()</code>. The intake starts at once, while the lift rises in its
+own task. Before, the intake only started once the lift had reached the top.</p>
+<p><span class="label">Why:</span> There's no need to wait. Both can happen at the same
+time, and the intake is ready sooner.</p>
+<p><span class="label">Accepted risk:</span> The robot might reach bag 1 before the lift
+is all the way up. The team decided that's okay for now.</p>
+</div>
+
+<div class="entry">
+<h3>2. Riding the field edge: <code>driveEdge()</code></h3>
+<p><span class="label">Observation (on the robot):</span> L3 is supposed to drive along the
+long edge of the field (on the robot's left), but it drifted away and kept getting
+further off.</p>
+<p><span class="label">Cause:</span> <code>driveFast()</code> doesn't steer at all, so any
+small angle carries on. L3 makes many trips forward and back, so the errors add up trip
+after trip.</p>
+<p><span class="label">Team's idea:</span> Run the inner wheel (the one away from the wall)
+a bit faster, so the robot always leans toward the edge.</p>
+<p><span class="label">What we built:</span> <code>driveEdge()</code>, used for every L3
+drive. It does two things:</p>
+<ul>
+  <li><b>Bias:</b> the left (wall-side) wheel always runs 12% slower than the right one.
+      The robot leans into the wall, both going forward and backing up.</li>
+  <li><b>Gyro:</b> it steers back to the heading the robot had when L3 <i>started</i>. It
+      does not reset to the heading at the start of each drive. One fixed heading for the
+      whole route means errors can't add up from trip to trip.</li>
+</ul>
+<p><span class="label">Things we worked out:</span></p>
+<ul>
+  <li>At 100% speed a wheel can't go any faster, so "inner wheel faster" really means
+      "wall-side wheel slower".</li>
+  <li>The same wheel (the left one) must be the slower one going forward and backing up.
+      We checked this with a quick computer simulation of the robot.</li>
+  <li>The bias and the gyro balance out at a small angle toward the wall: about
+      <code>EDGE_BIAS / EDGE_KP</code> degrees, which is about 4&deg; now. When the robot
+      is away from the wall, it closes in at that angle. When it is against the wall, the
+      wall holds it straight.</li>
+  <li>The robot's left side must be able to slide along the wall (smooth plates or
+      rollers). Otherwise the bias just slows the robot down.</li>
+</ul>
+<p><span class="label">Settings:</span> <code>EDGE_BIAS</code> (team changed it from 0.08
+to 0.12), <code>EDGE_KP</code> (0.03), <code>EDGE_MAX_STEER</code> (0.30). Start L3 with
+the robot parallel to the wall.</p>
+</div>
+
+<div class="entry">
+<h3>3. Small wait before shooting, and more time for the pickup</h3>
+<p><span class="label">Observation (on the robot):</span> The sensors see the bag
+<i>before</i> it has landed in the shooter, so shots went off too early. Also, the intake
+sometimes needed longer to pick up a bag.</p>
+<p><span class="label">What changed:</span></p>
+<ul>
+  <li>After a sensor sees the bag, wait <code>L3_LAND_MS</code> (250&nbsp;ms), then shoot.</li>
+  <li><code>L3_GRAB_MS</code>, the wait at the bag, went from 500&nbsp;ms to
+      700&nbsp;ms.</li>
+</ul>
+<p><span class="label">Trade-off:</span> Both waits happen on every loader trip, so each
+extra 100&nbsp;ms means slightly fewer shots before time runs out.</p>
+</div>
+
+<div class="entry">
+<h3>4. A stop touch brings the shooter all the way down</h3>
+<p><span class="label">What changed:</span> If someone touches the white LED to stop a run,
+every motor still stops at once. Then the shooter runs forward until it stalls, so it ends
+all the way down. After that, every motor goes loose as before.</p>
+<p><span class="label">Why:</span> A stop could leave the shooter halfway up. Then it isn't
+ready for the next run.</p>
+<p><span class="label">Safety:</span></p>
+<ul>
+  <li>A second touch during the retract stops the shooter at once, in case something is
+      caught in it.</li>
+  <li>It gives up after about 4&nbsp;s.</li>
+  <li>It doesn't happen when the match clock runs out. Then everything just stops.</li>
+</ul>
+</div>
+
+<div class="entry open">
+<h3>5. Open question: the robot can't tell if it has moved off the wall</h3>
+<p><span class="label">Problem:</span> The gyro only measures which way the robot points,
+not how far it is from the wall. If it has moved off, the bias brings it back, but slowly:
+about 300&nbsp;mm of driving to close a 20&nbsp;mm gap. Nothing reports that it happened.</p>
+<p><span class="label">Options considered:</span></p>
+<ol>
+  <li>A Distance Sensor on the left side, facing the wall, steering to hold a set gap.
+      This is the only option that actually measures the gap. Ports 4, 9 and 10 are free.</li>
+  <li>A bumper switch on the left side. It only says "touching" or "not touching".</li>
+  <li>No new hardware: estimate the gap from the gyro angle and the distance driven. It's
+      only a guess, because wheels slip against the wall.</li>
+</ol>
+<p><span class="label">Decision:</span> See 23 December (put off for now).</p>
+</div>
+
+<h2>Settings changed by the team during testing</h2>
+<table>
+  <tr><th>Setting</th><th>Value</th><th>Was</th></tr>
+  <tr><td><code>L3_BAG1_MM</code></td><td>130 mm</td><td>125 mm</td></tr>
+  <tr><td><code>L3_BAG2_MM</code></td><td>260 mm</td><td>250 mm</td></tr>
+  <tr><td><code>L3_LOADER_MM</code></td><td>390 mm</td><td>400 mm (430 mm in between)</td></tr>
+  <tr><td><code>L3_SHOOT_MM</code> (shooting spot)</td><td>&minus;30 mm</td><td>&minus;40 mm</td></tr>
+  <tr><td><code>L3_GRAB_MS</code></td><td>700 ms</td><td>300 ms (500 ms in between)</td></tr>
+  <tr><td><code>EDGE_BIAS</code></td><td>0.12</td><td>0.08</td></tr>
+</table>
+
+<h2>Testing status</h2>
+<table>
+  <tr><th>Item</th><th>Status</th></tr>
+  <tr><td>Intake and lift together</td><td class="status-pending">To test</td></tr>
+  <tr><td>Wall riding</td><td class="status-tested">Drift seen on the robot; fix to test. Check <code>e</code> / <code>n</code> on the report</td></tr>
+  <tr><td>Landing wait (250 ms)</td><td class="status-tested">Early shots seen on the robot; fix to test</td></tr>
+  <tr><td>Shooter retract after a stop touch</td><td class="status-pending">To test</td></tr>
+</table>
+<p>Every code change was checked to compile (syntax only) on a computer before it was put
+into the VEXcode project. Only the robot can show whether the behaviour is right.</p>
+
+</body>
+</html>

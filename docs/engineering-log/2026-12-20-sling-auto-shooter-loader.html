@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Engineering log: shooter split, loader loop and practice programs, 20 Dec 2026</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+         max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1d1d1f;
+         line-height: 1.5; }
+  h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+  h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 2px solid #ddd;
+       padding-bottom: 0.2rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.4rem; }
+  .meta { color: #555; margin-top: 0; }
+  .entry { border-left: 4px solid #4a7bd0; padding: 0.2rem 0 0.2rem 1rem;
+           margin: 1.2rem 0; }
+  .entry.teaching { border-left-color: #8a5cc2; }
+  .label { font-weight: 600; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 0.92em;
+         background: #f2f2f4; padding: 0 0.25em; border-radius: 3px; }
+  pre { background: #f6f6f8; border: 1px solid #e2e2e6; border-radius: 6px;
+        padding: 0.8rem; overflow-x: auto; font-size: 0.88em; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 0.6rem 0; }
+  th, td { border: 1px solid #d6d6da; padding: 0.35rem 0.6rem; text-align: left;
+           vertical-align: top; }
+  th { background: #f2f2f4; }
+  .status-tested { color: #1e7b34; font-weight: 600; }
+  .status-pending { color: #a15c00; font-weight: 600; }
+  ul { margin-top: 0.3rem; }
+  @media print { body { margin: 0; max-width: none; } .entry { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<h1>Engineering log: shooter split, loader loop, and practice programs</h1>
+<p class="meta">Date: 20 December 2026 &middot; Program: <code>sling_auto/sling_auto.iqcpp</code> (VEXcode IQ, C++) &middot; Branch: <code>dec6-comp</code></p>
+
+<h2>Starting point</h2>
+<p>
+At the end of 19 December, L3 picked up <b>one</b> bag and shot it. It drove at full
+speed with <code>driveFast()</code>, raised the lift in a separate task, and shot as soon
+as the Distance or Optical Sensor saw the bag. A shot was one step,
+<code>slingshotUp()</code>: the shooter goes up, then comes back down, and the robot waits
+for both.
+</p>
+<p>
+Today's goals were to turn L3 into a route that keeps scoring until time runs out, and to
+make practice programs for teaching the younger team members.
+</p>
+
+<h2>Changes, in the order we made them</h2>
+
+<div class="entry teaching">
+<h3>1. Practice programs: blank L3 and L4 routes (teaching)</h3>
+<p><span class="label">What changed:</span> Two copies of <code>sling_auto</code>, each with
+one route left blank for students to write: <code>sling_auto_l3</code> and
+<code>sling_auto_l4</code> (folder <code>sling_auto_kids/</code>). The original program was
+not touched.</p>
+<ul>
+  <li>The blank route lists only <b>simple</b> functions, with examples: drive a distance
+      (<code>driveForward</code>, <code>driveBackward</code>), turn on the spot
+      (<code>motorTurnLeft</code>, <code>motorTurnRight</code>), lift, intake, slingshot
+      (L3 only), and wait. No PID and no sensors.</li>
+  <li>The TouchLED is red while calibrating, then green. Touch it to run the route; it is
+      white while running, and a touch stops it. When the route ends, the LED goes off and
+      the program is finished.</li>
+</ul>
+<p><span class="label">Why:</span> Students can practise writing a route step by step on
+the real robot. They don't need to know about PID or tasks yet.</p>
+</div>
+
+<div class="entry teaching">
+<h3>2. Practice programs with plain VEX motor commands (teaching)</h3>
+<p><span class="label">What changed:</span> Two more copies,
+<code>sling_auto_l3_basic</code> and <code>sling_auto_l4_basic</code>. They have the same
+blank routes, but the examples use VEX's own motor commands (<code>spinFor</code>,
+<code>spin</code>, <code>spinToPosition</code>, <code>wait</code>). Students work out
+the motor degrees themselves, for example 300&nbsp;mm = 540&deg; of wheel turn.</p>
+<p><span class="label">Why:</span> To show <i>why</i> we wrote helper functions. In the
+helper version, one step is one line, such as <code>driveForward(300);</code>. Here the
+same step is two or three lines of arithmetic. A shot takes six lines instead of one.
+Plain commands also have no time limit, so a stuck wheel waits forever.</p>
+<p><span class="label">Safety:</span> A touch normally stops the motors, but the next plain
+command would start them again. In these copies the motors are kept stopped until the
+route has run through to its end.</p>
+</div>
+
+<div class="entry teaching">
+<h3>3. Starter project for the C++ lessons (teaching)</h3>
+<p><span class="label">What changed:</span> <code>teaching/basics.iqcpp</code>: a nearly
+empty project with only the Brain and one motor (<code>Motor1</code>, port 1), an empty
+<code>main()</code>, and one sample function to look at:</p>
+<pre><code>void wiggle(int times) {
+  Motor1.setVelocity(50, percent);
+  repeat(times) {
+    Motor1.spinFor(forward, 90, degrees);
+    Motor1.spinFor(reverse, 90, degrees);
+  }
+}</code></pre>
+<p><span class="label">Why:</span> It matches the lesson slides, so every student starts
+from the same place.</p>
+</div>
+
+<div class="entry">
+<h3>4. Shooter split into "up" and "back down"</h3>
+<p><span class="label">What changed:</span> A shot is now two steps that can be used
+separately:</p>
+<table>
+  <tr><th>Function</th><th>What it does</th><th>Waits?</th></tr>
+  <tr><td><code>shooterUp()</code></td><td>The shooter goes up and shoots (motor in reverse)</td><td>Yes</td></tr>
+  <tr><td><code>retractShooter()</code></td><td>The shooter goes back down (forward until it stalls)</td><td>Yes</td></tr>
+  <tr><td><code>startRetractShooter()</code></td><td>The same, but in a separate task: the route carries on</td><td>No</td></tr>
+</table>
+<p><span class="label">Why:</span> Bringing the shooter back down takes time. With
+<code>startRetractShooter()</code>, the robot can drive to the next bag while the shooter
+goes down, instead of standing still.</p>
+<p><span class="label">Safety:</span></p>
+<ul>
+  <li>The next shooter step waits until a background retract has finished, so two
+      commands never drive the slingshot at once.</li>
+  <li>If the route ends while the shooter is still going down, the run waits for it.</li>
+  <li>A stop touch, or the end of the match, stops it at once like everything else.</li>
+</ul>
+<p>The old <code>slingshotUp()</code> still does both steps and waits.</p>
+</div>
+
+<div class="entry">
+<h3>5. L3 keeps scoring: bag 1, bag 2, then the loader until time runs out</h3>
+<p><span class="label">What changed:</span> L3 now picks up bag 1 and bag 2 at different
+distances. Then it goes back to the <b>loader</b> again and again: the drive team keeps
+loading bags at the same place. It stops when the match clock reaches
+<code>MATCH_TIME_LIMIT_S</code>, now <b>59.5 s</b> after the first green touch.</p>
+<p><span class="label">Each bag:</span></p>
+<ol>
+  <li>drive forward to the bag;</li>
+  <li>wait <code>L3_GRAB_MS</code> for the conveyor to grab it;</li>
+  <li>back up to the shooting spot, while the conveyor carries the bag up;</li>
+  <li>when a sensor sees the bag, the shooter goes up for only
+      <code>L3_SHOOT_UP_MS</code> (300&nbsp;ms);</li>
+  <li>start bringing the shooter down in the background, and drive straight off to the
+      next bag.</li>
+</ol>
+<p><span class="label">Why a short, timed "up":</span> Nothing on the robot tells us when
+the shooter is all the way up. So we give it a short, tuned time and then reverse it at
+once, instead of the full 1&nbsp;s.</p>
+<p><span class="label">How distances work:</span> All distances are measured forward from
+where the robot starts L3. The code keeps track of where the robot is, so each drive is
+"from here to the next bag". The shooting spot is a little behind the start.</p>
+<p><span class="label">Known limits:</span></p>
+<ul>
+  <li>If a drive comes up short (a bag stops it, or the wheels slip), the next drive
+      starts from the wrong place.</li>
+  <li>If the loader hasn't been refilled, the robot waits up to 2&nbsp;s, shoots anyway,
+      and counts <code>w</code> on the report.</li>
+</ul>
+</div>
+
+<h2>L3 at the end of the day</h2>
+<pre><code>void l3FetchAndShoot(double bagMm) {
+  driveFast(forward, bagMm - l3PosMm, ...);    // to the bag
+  pauseMs(L3_GRAB_MS);                          // let the conveyor grab it
+  driveFast(reverse, bagMm - L3_SHOOT_MM, ...); // back to the shooting spot
+  l3PosMm = L3_SHOOT_MM;
+  shooterUpWhenReady(SHOOT_WAIT_TIMEOUT_MS, L3_SHOOT_UP_MS);
+  startRetractShooter();                        // goes down while we drive off
+}
+
+void routeL3() {
+  raiseLiftThenIntake();
+  l3FetchAndShoot(L3_BAG1_MM);
+  l3FetchAndShoot(L3_BAG2_MM);
+  while (!isCanceled()) {                       // until time is up
+    l3FetchAndShoot(L3_LOADER_MM);
+  }
+}</code></pre>
+
+<h2>Settings</h2>
+<table>
+  <tr><th>Setting</th><th>Value</th><th>Note</th></tr>
+  <tr><td>Distance to bag 1</td><td>125 mm</td><td>Team changed it from 120 mm</td></tr>
+  <tr><td><code>L3_BAG2_MM</code></td><td>250 mm</td><td>First guess, to measure</td></tr>
+  <tr><td><code>L3_LOADER_MM</code></td><td>400 mm</td><td>First guess, to measure</td></tr>
+  <tr><td><code>L3_SHOOT_MM</code></td><td>&minus;40 mm</td><td>Shooting spot, behind the start</td></tr>
+  <tr><td><code>L3_SHOOT_UP_MS</code></td><td>300 ms</td><td>Was the full 1000 ms</td></tr>
+  <tr><td><code>MATCH_TIME_LIMIT_S</code></td><td>59.5 s</td><td>Was 59 s</td></tr>
+</table>
+
+<h2>Testing status</h2>
+<table>
+  <tr><th>Item</th><th>Status</th></tr>
+  <tr><td>Practice programs (L3, L4, basic) and starter project</td><td class="status-pending">To try with students</td></tr>
+  <tr><td>Shooter split, retract while driving</td><td class="status-pending">To test</td></tr>
+  <tr><td>Three-bag route and loader loop</td><td class="status-pending">To test; measure bag 2 and the loader</td></tr>
+  <tr><td>300 ms shooter-up time</td><td class="status-pending">To test; lower it until shots get weak, then add a little</td></tr>
+  <tr><td>Stop at 59.5 s</td><td class="status-pending">To test</td></tr>
+</table>
+<p>Every code change was checked to compile (syntax only) on a computer before it was put
+into the VEXcode project. Only the robot can show whether the behaviour is right.</p>
+
+</body>
+</html>

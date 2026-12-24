@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Engineering log: intake jam check and intake timing, 23 Dec 2026</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+         max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #1d1d1f;
+         line-height: 1.5; }
+  h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+  h2 { font-size: 1.25rem; margin-top: 2rem; border-bottom: 2px solid #ddd;
+       padding-bottom: 0.2rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.4rem; }
+  .meta { color: #555; margin-top: 0; }
+  .entry { border-left: 4px solid #4a7bd0; padding: 0.2rem 0 0.2rem 1rem;
+           margin: 1.2rem 0; }
+  .entry.open { border-left-color: #c9a227; }
+  .label { font-weight: 600; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 0.92em;
+         background: #f2f2f4; padding: 0 0.25em; border-radius: 3px; }
+  pre { background: #f6f6f8; border: 1px solid #e2e2e6; border-radius: 6px;
+        padding: 0.8rem; overflow-x: auto; font-size: 0.88em; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 0.6rem 0; }
+  th, td { border: 1px solid #d6d6da; padding: 0.35rem 0.6rem; text-align: left;
+           vertical-align: top; }
+  th { background: #f2f2f4; }
+  .status-tested { color: #1e7b34; font-weight: 600; }
+  .status-pending { color: #a15c00; font-weight: 600; }
+  ul { margin-top: 0.3rem; }
+  @media print { body { margin: 0; max-width: none; } .entry { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<h1>Engineering log: intake jam check and intake timing</h1>
+<p class="meta">Date: 23 December 2026 &middot; Program: <code>sling_auto/sling_auto.iqcpp</code> (VEXcode IQ, C++) &middot; Branch: <code>dec6-comp</code></p>
+
+<h2>Starting point</h2>
+<p>
+L3 rode the field edge with <code>driveEdge()</code>, waited for each bag to land before
+shooting, and kept fetching bags from the loader until 59.5&nbsp;s (see 20 and 22
+December). The intake ran for the whole route.
+</p>
+
+<h2>Changes, in the order we made them</h2>
+
+<div class="entry open">
+<h3>1. Decision: measuring the gap to the wall is put off</h3>
+<p><span class="label">Decision:</span> We will add a way to sense the gap to the wall
+later. The most likely choice is a Distance Sensor on the left side, facing the wall
+(see 22 December, entry 5). For now L3 relies on the wheel bias and the gyro.</p>
+<p><span class="label">Why:</span> The intake problem below was more urgent. A
+<code>TODO</code> note in the code, above <code>EDGE_BIAS</code>, marks where the fix
+goes.</p>
+</div>
+
+<div class="entry">
+<h3>2. Intake jam check: back up and try again</h3>
+<p><span class="label">Observation (on the robot):</span> Bags sometimes get stuck in the
+intake.</p>
+<p><span class="label">How we detect it:</span> A stuck bag slows the intake motor down a
+lot. A separate task watches the intake's speed. If it turns slower than 40% of its
+free-running speed (<code>INTAKE_FREE_RPM</code>) for 200&nbsp;ms, the bag counts as
+stuck.</p>
+<p><span class="label">What it does:</span> It runs the intake backwards for
+300&nbsp;ms, then forwards again. After that, and after every start, it waits
+300&nbsp;ms before checking again, so normal spin-up doesn't look like a jam. Each unjam
+is counted as <code>j</code> on the report.</p>
+<p><span class="label">When it is on:</span> Only after a bag has been picked up: the
+robot has reached the bag and waited <code>L3_GRAB_MS</code>. Grabbing a bag also slows
+the intake, and that must not count as a jam.</p>
+<p><span class="label">How the code stays safe:</span> The task checks "is the jam check
+still on?" and moves the intake inside the same locked step. So it can never restart an
+intake that the route has just stopped.</p>
+</div>
+
+<div class="entry">
+<h3>3. Intake only runs while it is needed</h3>
+<p><span class="label">What changed:</span></p>
+<ul>
+  <li><b>Stops:</b> once the bag is in the shooter, which is after a sensor sees it plus
+      the landing wait. The jam check stops too.</li>
+  <li><b>Starts again:</b> while driving to the next bag, <code>L3_INTAKE_ON_MM</code>
+      (60&nbsp;mm) before it. The drive doesn't slow down for this.</li>
+  <li><b>Bag 1:</b> the intake is already on from the start of L3.</li>
+</ul>
+<p><span class="label">Why:</span> The intake only has a job from just before a pickup
+until the bag reaches the shooter.</p>
+</div>
+
+<h2>L3 at the end of the day</h2>
+<pre><code>void l3FetchAndShoot(double bagMm) {
+  double toBag = bagMm - l3PosMm;
+  driveEdge(forward, toBag, L3_DRIVE_TIMEOUT_MS, L3_SPEED,
+            true,                               // the bag may stop it
+            fmax(0, toBag - L3_INTAKE_ON_MM));  // intake on just before the bag
+  pauseMs(L3_GRAB_MS);
+  watchIntake();                      // the bag is in: unjam if it gets stuck
+  driveEdge(reverse, bagMm - L3_SHOOT_MM, L3_DRIVE_TIMEOUT_MS, L3_SPEED, true);
+  l3PosMm = L3_SHOOT_MM;
+  waitForBag(SHOOT_WAIT_TIMEOUT_MS);  // until a sensor sees the bag
+  pauseMs(L3_LAND_MS);                // let it land in the shooter
+  stopIntakeAndWatch();               // the bag is in the shooter
+  shooterUp(L3_SHOOT_UP_MS);
+  startRetractShooter();              // goes down while we drive off
+  markSplit();
+}
+
+void routeL3() {
+  raiseLiftAndIntake();               // intake on, lift up (own task)
+  edgeHeading = steadyHeading();      // every drive holds this heading
+  l3PosMm = 0;
+  l3FetchAndShoot(L3_BAG1_MM);
+  l3FetchAndShoot(L3_BAG2_MM);
+  while (!isCanceled()) {             // the loader, until time is up
+    l3FetchAndShoot(L3_LOADER_MM);
+  }
+}</code></pre>
+
+<h2>Settings</h2>
+<table>
+  <tr><th>Setting</th><th>Value</th><th>Note</th></tr>
+  <tr><td><code>INTAKE_FREE_RPM</code></td><td>120</td><td>A guess. Measure it: run the empty intake and read its rpm on the Brain's Devices screen</td></tr>
+  <tr><td><code>INTAKE_JAM_FRACTION</code></td><td>0.4</td><td>If <code>j</code> goes up on every bag, lower it</td></tr>
+  <tr><td><code>INTAKE_JAM_MS</code> / <code>INTAKE_UNJAM_MS</code> / <code>INTAKE_SPINUP_MS</code></td><td>200 / 300 / 300 ms</td><td></td></tr>
+  <tr><td><code>L3_INTAKE_ON_MM</code></td><td>60 mm</td><td>How far before each bag the intake starts</td></tr>
+  <tr><td><code>L3_SHOOT_MM</code> (shooting spot)</td><td>&minus;35 mm</td><td>Team changed it from &minus;30 mm</td></tr>
+</table>
+
+<h2>Testing status</h2>
+<table>
+  <tr><th>Item</th><th>Status</th></tr>
+  <tr><td>Jam check and unjam</td><td class="status-tested">Jams seen on the robot; fix to test. Measure <code>INTAKE_FREE_RPM</code> first</td></tr>
+  <tr><td>Intake on near the bag, off after landing</td><td class="status-pending">To test; tune <code>L3_INTAKE_ON_MM</code></td></tr>
+  <tr><td>Changes from 20 and 22 December</td><td class="status-pending">Still to test on the robot</td></tr>
+</table>
+<p>Every code change was checked to compile (syntax only) on a computer before it was put
+into the VEXcode project. Only the robot can show whether the behaviour is right.</p>
+
+<h2>Next steps</h2>
+<ul>
+  <li>Measure <code>INTAKE_FREE_RPM</code>, then test L3 end to end with the loader.</li>
+  <li>Watch <code>j</code> (unjams), <code>w</code> (shots with no bag seen), and
+      <code>e</code> / <code>n</code> (heading off the wall line) on the report.</li>
+  <li>Later: sense the gap to the wall (Distance Sensor on the left).</li>
+  <li>When L3 is reliable, turn L4 back on and test the full match.</li>
+</ul>
+
+</body>
+</html>

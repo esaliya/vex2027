@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sling_auto_neat: what changed</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; line-height: 1.5;
+         color: #1c1c1c; max-width: 900px; margin: 2em auto; padding: 0 1.2em; }
+  h1 { font-size: 1.7em; margin-bottom: 0.2em; }
+  h2 { font-size: 1.25em; margin-top: 2em; border-bottom: 2px solid #d0d7de; padding-bottom: 0.2em; }
+  h3 { font-size: 1.05em; margin-top: 1.6em; }
+  .sub { color: #555; margin-top: 0; }
+  code, pre { font-family: Menlo, Consolas, "Courier New", monospace; font-size: 0.86em; }
+  code { background: #f1f3f5; padding: 0.05em 0.3em; border-radius: 3px; }
+  pre { background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 5px; padding: 0.7em 0.9em;
+        overflow-x: auto; white-space: pre-wrap; margin: 0.4em 0; }
+  pre code { background: none; padding: 0; font-size: 1em; }
+  table { border-collapse: collapse; width: 100%; margin: 0.6em 0; }
+  th, td { border: 1px solid #d0d7de; padding: 0.35em 0.6em; text-align: left; vertical-align: top; }
+  th { background: #f1f3f5; }
+  td.num { text-align: right; }
+  .note { background: #fff8e1; border-left: 4px solid #e0a800; padding: 0.6em 0.9em; margin: 1em 0; }
+  .ok { background: #eaf6ec; border-left: 4px solid #2e8540; padding: 0.6em 0.9em; margin: 1em 0; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; }
+  .pair > div > p { margin: 0.2em 0; font-weight: 600; font-size: 0.9em; color: #555; }
+  .why { margin: 0.3em 0 0.3em 0; }
+  .why b { color: #333; }
+  ul.check { list-style: none; padding-left: 0; }
+  ul.check li { margin: 0.35em 0; padding-left: 1.7em; text-indent: -1.7em; }
+  ul.check li::before { content: "\2610\00a0\00a0"; font-size: 1.1em; }
+  @media (max-width: 700px) { .pair { grid-template-columns: 1fr; } }
+  @media print {
+    body { max-width: none; margin: 0; font-size: 10.5pt; }
+    pre, table, .note, .ok, .pair { break-inside: avoid; }
+    h2, h3 { break-after: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<h1>sling_auto_neat: what changed</h1>
+<p class="sub">23 December 2026. Review notes for <code>sling_auto/sling_auto_neat.iqcpp</code></p>
+
+<p><code>sling_auto_neat</code> is a tidied copy of <code>sling_auto</code>. It is meant to do
+exactly what <code>sling_auto</code> does: the same motor commands in the same order, the same
+TouchLED colours, beeps and screens, the same match clock and the same test modes. Only the layout
+of the code changed, so that it is easier to find things and to read them.</p>
+<ul>
+  <li><b>Settings are unchanged.</b> All 77 constants have the same names and values.</li>
+  <li><b>Routes are unchanged.</b> <code>routeL4()</code>, <code>routeL3()</code> and
+      <code>l3FetchAndShoot()</code> are the same text, and every route helper has the same name and
+      arguments, so route lines can be copied between the two programs.</li>
+  <li><code>sling_auto.iqcpp</code> itself was not touched.</li>
+</ul>
+<div class="note"><b>Not run on the robot yet.</b> There is no VEX compiler on the computer this was
+written on. The code was only syntax-checked against a stand-in for the VEX library, and compared
+with the original by script and by hand (see "How we checked"). Open it in VEXcode, build it, and go
+through the checklist at the end before trusting it in a match.
+Both programs are set to the same Brain slot (slot 7), because the project settings were copied as
+they are: downloading one replaces the other unless you change the slot in VEXcode.</div>
+
+<h2>Line count</h2>
+<table>
+  <tr><th></th><th>sling_auto</th><th>sling_auto_neat</th><th>Change</th></tr>
+  <tr><td>Total lines</td><td class="num">1809</td><td class="num">1867</td><td class="num">+58</td></tr>
+  <tr><td>Lines of code (not comments, not blank)</td><td class="num">1224</td><td class="num">1170</td><td class="num">-54</td></tr>
+  <tr><td>Comment lines</td><td class="num">411</td><td class="num">513</td><td class="num">+102</td></tr>
+  <tr><td>Blank lines</td><td class="num">174</td><td class="num">184</td><td class="num">+10</td></tr>
+  <tr><td>Functions</td><td class="num">95</td><td class="num">96</td><td class="num">+1</td></tr>
+  <tr><td>Places that write out "lock, check for a stop, command, unlock"</td><td class="num">26</td><td class="num">21</td><td class="num">-5</td></tr>
+</table>
+<p>The file is a little <b>longer</b>, not shorter. There is less code, but there are more comments:
+14 section headings, a "where things are" list at the top, the stop rule explained once in one
+place, and a comment on every report field and every shared flag. The 68 generated lines at the top
+are the same in both and are included in the totals.</p>
+
+<h2>New file layout</h2>
+<p>The top comment now has a "WHERE THINGS ARE" list. Search for a heading to jump to it.</p>
+<table>
+  <tr><th>Section</th><th>What is in it</th></tr>
+  <tr><td>(generated)</td><td>VEXcode's robot configuration, byte for byte the same. Then the TouchLED, Distance and Optical sensors, still declared in our code.</td></tr>
+  <tr><td>1. SETTINGS</td><td>Every number you tune, now all in one place: sides and run mode, run control, driving, turns, edge riding (<code>EDGE_*</code>), mechanisms, the L3 route (<code>L3_*</code>), tuning tests.</td></tr>
+  <tr><td>2. STATE</td><td>The variables, grouped by who uses them: main only; written by main before a run; worker only; the report; the flags shared between tasks.</td></tr>
+  <tr><td>3. TOUCHLED</td><td>Colours and blinking, <code>setState()</code>.</td></tr>
+  <tr><td>4. STOPPING SAFELY</td><td>The stop rule, <code>cancelRun()</code>, <code>lockUnlessCanceled()</code>, the three drive commands, <code>waitCancelable()</code>.</td></tr>
+  <tr><td>5. SENSORS AND HEADING</td><td><code>rawHeading()</code>, <code>steadyHeading()</code>, <code>waitUntilStill()</code>, <code>bagSeen()</code>.</td></tr>
+  <tr><td>6. DRIVES</td><td><code>driveStraight</code>, <code>driveFast</code>, <code>driveEdge</code> and what they share.</td></tr>
+  <tr><td>7. TURNS</td><td><code>turnLeft / turnRight</code>, <code>rebaseline</code>, <code>motorTurnLeft / motorTurnRight</code>.</td></tr>
+  <tr><td>8. MECHANISMS</td><td>Lift, intake, shooter, <code>waitForBag</code>, <code>pauseMs</code>, <code>markSplit</code>.</td></tr>
+  <tr><td>9. BACKGROUND TASKS</td><td>The lift task, the sling task and the intake jam task, side by side.</td></tr>
+  <tr><td>10. THE ROUTES</td><td>The helper list, <code>routeL4</code>, <code>l3FetchAndShoot</code>, <code>routeL3</code>, the <code>ROUTES</code> table, the two tuning tests.</td></tr>
+  <tr><td>11. WORKER</td><td>The task that runs a route.</td></tr>
+  <tr><td>12. SCREENS</td><td>Messages, the READY screen, the report.</td></tr>
+  <tr><td>13. RUN CONTROL</td><td>Calibrate, start, stop, time up, end of a run. Everything here is called by main only.</td></tr>
+  <tr><td>14. MAIN</td><td>Motor set-up and the main loop, with its five steps numbered.</td></tr>
+</table>
+<p>Before, things were found in the order they had been added: the <code>EDGE_*</code> settings were
+in the middle of the driving code, the <code>L3_*</code> settings were above <code>routeL3</code>,
+the shared flags were declared in four different places, and the turn code came before the drive
+helpers it has nothing to do with.</p>
+
+<h2>The changes</h2>
+
+<h3>1. One home for the stop rule, and three drive commands that follow it</h3>
+<p>The rule that makes a stop touch stick ("start a motor only while holding <code>runMutex</code>,
+and only after checking the run hasn't been stopped") was explained in pieces in several comments.
+It is now explained once, at the top of section 4, with the three-line pattern to copy.</p>
+<p>The drive wheels are commanded from nine places that all wrote the pattern out. They now call one
+of three small functions, each of which returns <code>false</code> if the run has been stopped:
+<code>driveSpin(dir, leftPct, rightPct)</code>, <code>driveTurn(dir, speedPct)</code> and
+<code>driveBrake()</code>.</p>
+<div class="pair">
+<div><p>Before (in each drive and turn)</p>
+<pre><code>if (!lockUnlessCanceled()) return;
+DriveLeft.spin(dir, speed * (1 + steer), percent);
+DriveRight.spin(dir, speed * (1 - steer), percent);
+runMutex.unlock();
+...
+if (!lockUnlessCanceled()) return;
+driveStop(brake);
+runMutex.unlock();</code></pre></div>
+<div><p>After</p>
+<pre><code>if (!driveSpin(dir, speed * (1 + steer),
+               speed * (1 - steer))) return;
+...
+if (!driveBrake()) return;</code></pre></div>
+</div>
+<p class="why"><b>Why it is simpler:</b> a drive now reads as "spin, wait, brake" without the locking
+in the way, and there is one place to look to see that drive commands follow the rule.</p>
+<p class="why"><b>Why the behaviour is the same:</b> each helper contains exactly the lines it
+replaced: lock, check, the same two motor calls, unlock. The lock is held for the same commands as
+before. In <code>turnToTarget</code> the count of settled readings is now added just before the
+brake command instead of just after; it is a local variable that is thrown away if the run was
+stopped, so nothing can see the difference.</p>
+<p class="why"><b>Left written out on purpose:</b> <code>driveEdge</code> starts the wheels and (once)
+the intake under one lock, so that block is unchanged. The lift, intake and slingshot commands
+also still write the pattern out: each is different (a flag set with it, a different motor call),
+and a helper per command would have added more functions than it saved lines.</p>
+
+<h3>2. The three drives share their common parts</h3>
+<p><code>driveStraight</code>, <code>driveFast</code> and <code>driveEdge</code> each had their own
+copy of the argument check, the "distance travelled so far" sum and the ending. Those are now three
+small functions.</p>
+<table>
+  <tr><th>New function</th><th>Replaces</th></tr>
+  <tr><td><code>driveArgsOk(distMm, timeoutMs, velocityPct)</code></td><td>The same four-part <code>if</code> at the top of each drive (a bad number counts <code>d</code> and skips the drive).</td></tr>
+  <tr><td><code>driveTravelMm(startL, startR)</code></td><td>The average of the two wheels, written out in each loop.</td></tr>
+  <tr><td><code>recordDrive(distMm, startL, startR, allowContact)</code></td><td>The last four lines of each drive (record L / R for the report, then count a short drive unless <code>allowContact</code>). The old <code>countDriveMiss()</code> is folded into it.</td></tr>
+</table>
+<div class="pair">
+<div><p>Before (end of driveFast)</p>
+<pre><code>if (!lockUnlessCanceled()) return;
+driveStop(brake);
+runMutex.unlock();
+sdLeftMm = wheelTravelMm(DriveLeft, startL);
+sdRightMm = wheelTravelMm(DriveRight, startR);
+if (allowContact) return;
+countDriveMiss(distMm, startL, startR);</code></pre></div>
+<div><p>After</p>
+<pre><code>if (!driveBrake()) return;
+recordDrive(distMm, startL, startR, allowContact);</code></pre></div>
+</div>
+<p class="why"><b>Why the behaviour is the same:</b> the check uses the same condition, written the
+same way round. The steps at the end of each drive happen in the same order as before, including
+the one difference between the drives that was kept: <code>driveStraight</code> notes its end
+heading just <i>before</i> braking and <code>driveEdge</code> just <i>after</i>. The wheel positions
+are still read once for the report and once more for the short-drive check, as before.
+The three drives were <b>not</b> merged into one function: their loops really are different.</p>
+
+<h3>3. The report is one struct, cleared in one line</h3>
+<p>The run's times and counters were 19 separate global variables, reset by eight lines in
+<code>startRun()</code>. Adding a counter meant remembering to reset it. They are now fields of one
+<code>Report</code> struct, each with a comment saying which letter on the report screen it is.</p>
+<div class="pair">
+<div><p>Before (in startRun)</p>
+<pre><code>for (int i = 0; i &lt; MAX_SPLITS; i++) splitTimes[i] = 0;
+splitCount = 0;
+glitchCount = bailCount = timeoutCount = 0;
+driveMissCount = liftMissCount = slingMissCount
+    = shootWaitMissCount = 0;
+intakeJamCount = 0;
+sdHold = sdMinOff = sdMaxOff = sdEndOff
+    = sdEndSteer = sdEndSum = 0;
+sdLeftMm = sdRightMm = 0;
+runEndTime = 0;</code></pre></div>
+<div><p>After</p>
+<pre><code>report = Report();  // every time and counter back to 0</code></pre></div>
+</div>
+<table>
+  <tr><th>Old name</th><th>New name</th><th>On the report</th></tr>
+  <tr><td><code>splitTimes</code>, <code>splitCount</code></td><td><code>report.splitTimes</code>, <code>report.splitCount</code></td><td>rows 3-4</td></tr>
+  <tr><td><code>runEndTime</code></td><td><code>report.endTime</code></td><td>row 1</td></tr>
+  <tr><td><code>timeoutCount</code>, <code>bailCount</code></td><td><code>report.turnTimeouts</code>, <code>report.turnBails</code></td><td>t, b</td></tr>
+  <tr><td><code>driveMissCount</code>, <code>liftMissCount</code>, <code>slingMissCount</code></td><td><code>report.driveMisses</code>, <code>report.liftMisses</code>, <code>report.slingMisses</code></td><td>d, l, s</td></tr>
+  <tr><td><code>shootWaitMissCount</code>, <code>intakeJamCount</code></td><td><code>report.bagWaitMisses</code>, <code>report.intakeJams</code></td><td>w, j</td></tr>
+  <tr><td><code>sdHold</code>, <code>sdEndOff</code>, <code>sdEndSteer</code></td><td><code>report.driveHold</code>, <code>report.driveEndOff</code>, <code>report.driveEndSteer</code></td><td>n, e, s (row 7)</td></tr>
+  <tr><td><code>sdLeftMm</code>, <code>sdRightMm</code></td><td><code>report.driveLeftMm</code>, <code>report.driveRightMm</code></td><td>L, R</td></tr>
+</table>
+<p class="why"><b>Why it is simpler:</b> <code>report.</code> in front of a name tells you at a glance
+that the worker fills it in and main only reads it once the run is over. A new field is cleared
+automatically.</p>
+<p class="why"><b>Why the behaviour is the same:</b> every field starts at 0 and is set back to 0 at
+the same moment as before (in <code>startRun()</code>, before the worker is asked to start). The
+report screen prints the same values with the same format strings.</p>
+
+<h3>4. Shared flags: one list, two small helpers</h3>
+<p>The flags the tasks share (<code>runRequested</code>, <code>cancelRequested</code>,
+<code>workerDone</code>, <code>liftRaiseRequested</code>, <code>slingRetractRequested</code>,
+<code>slingRetracting</code>, <code>intakeWatchOn</code>) are now declared together in section 2,
+each with a comment. Reading one under the lock was written out in three functions, and
+"read it and clear it" in three more. Those are now <code>readFlag(flag)</code> and
+<code>takeFlag(flag)</code>.</p>
+<div class="pair">
+<div><p>Before</p>
+<pre><code>int liftTaskMain() {
+  while (true) {
+    runMutex.lock();
+    bool go = liftRaiseRequested;
+    liftRaiseRequested = false;
+    runMutex.unlock();
+    if (go) raiseLiftUntilStall();
+    else wait(10, msec);
+  }
+  return 0;
+}</code></pre></div>
+<div><p>After</p>
+<pre><code>int liftTaskMain() {
+  while (true) {
+    if (takeFlag(liftRaiseRequested)) raiseLiftUntilStall();
+    else wait(10, msec);
+  }
+  return 0;
+}</code></pre></div>
+</div>
+<p class="why"><b>Why the behaviour is the same:</b> both helpers take <code>runMutex</code> exactly
+as the code they replace did. <code>isCanceled()</code> is still there (routes use it) and now
+calls <code>readFlag(cancelRequested)</code>. <code>isWorkerDone()</code> and
+<code>isShooterRetracting()</code> each had one caller, which now calls <code>readFlag</code>
+directly. The worker used to clear <code>runRequested</code> only if it was set;
+<code>takeFlag</code> sets it to false either way, which gives the same value.</p>
+
+<h3>5. The background tasks sit together and have one shape</h3>
+<p>The lift task, the sling task and the intake jam task were spread through the mechanism code.
+They are now together in section 9. The lift and sling tasks are the same few lines: "if asked
+(<code>takeFlag</code>), do the job, otherwise wait 10 ms". The intake task is a different kind of
+job (it watches all the time rather than doing one thing when asked), so its loop is unchanged
+line for line.</p>
+<p class="why"><b>Why the behaviour is the same:</b> the jobs themselves
+(<code>raiseLiftUntilStall</code>, <code>slingshotForwardUntilStall</code>,
+<code>intakeSpinIfWatched</code>) are unchanged, the tasks are still created once in
+<code>main()</code> in the same order, and the sling task still clears
+<code>slingRetracting</code> under the lock after the retract.</p>
+
+<h3>6. Smaller clean-ups</h3>
+<table>
+  <tr><th>What</th><th>Why it is the same</th></tr>
+  <tr><td><code>stopAllMotorsLocked()</code> and <code>releaseAllMotors()</code> were the same four lines. Now one function, <code>coastAllMotors()</code>.</td>
+      <td>Same four commands in the same order. Who holds the lock is unchanged: <code>cancelRun()</code> and the worker call it holding <code>runMutex</code>; main calls it directly only when no run is going, as before.</td></tr>
+  <tr><td><code>liftTo()</code> and <code>startLiftUp()</code> both started the lift with the same three lines. Now both call <code>startLiftTo(positionDeg)</code>.</td>
+      <td>Same commands under the same lock. <code>liftUp()</code>, <code>liftDown()</code> and <code>startLiftUp()</code> keep their names.</td></tr>
+  <tr><td><code>handleTimeUp()</code> had its own copy of the four lines of <code>requestStop()</code>, and an empty branch. It now calls <code>requestStop()</code>.</td>
+      <td><code>requestStop()</code> does those same four lines in the same order. The empty "already stopping" branch became a condition (<code>state != STATE_STOPPING</code>).</td></tr>
+  <tr><td><code>buttonsPressed()</code> (a one-line wrapper with an out-of-date name) and <code>releaseDrive()</code> (one line) are gone; callers use <code>StatusLED.pressing()</code> and <code>driveStop(coast)</code>.</td>
+      <td>The same call, without the wrapper.</td></tr>
+  <tr><td><code>runName()</code> moved below the <code>ROUTES</code> table, so the forward declaration of <code>routeName()</code> is no longer needed.</td>
+      <td>Only the position in the file changed.</td></tr>
+  <tr><td>Comments: "press" is now "touch" where it means the TouchLED; comments that described code that had since moved were rewritten; the main loop's five steps are numbered.</td>
+      <td>Comments only. The words on the Brain screen are unchanged, including "Press to stop" and "Press to retry".</td></tr>
+</table>
+
+<h2>Dead code removed</h2>
+<p>These were written to but never read or shown anywhere, so removing them changes nothing the
+robot does or shows.</p>
+<table>
+  <tr><th>Removed</th><th>What it was</th></tr>
+  <tr><td><code>liftIsUp</code></td><td>Set when the background lift raise finished. Nothing ever read it.</td></tr>
+  <tr><td><code>glitchCount</code></td><td>Counted glitched heading readings in turns. Never shown on the report. (The glitch filter itself is unchanged.)</td></tr>
+  <tr><td><code>sdMinOff</code>, <code>sdMaxOff</code>, <code>sdEndSum</code></td><td>Extra numbers about the last drive (furthest left / right of its heading, and the PID sum). Never shown on the report.</td></tr>
+</table>
+<p>Checked and <b>kept</b>:</p>
+<ul>
+  <li><code>startLiftUp()</code>: no route calls it today, but it is in the helper list above the
+      routes, so it stays for the team to use.</li>
+  <li><code>DRIVE_DISTANCE_TOLERANCE_MM</code>: still used, by the short-drive check (now in
+      <code>recordDrive()</code>).</li>
+  <li><code>reverseIntake()</code>, <code>slingshotDown()</code>, <code>slingshotUp()</code>,
+      <code>shootWhenReady()</code>, <code>shooterUpWhenReady()</code>, <code>liftUp()</code>,
+      <code>liftDown()</code>, <code>driveFast()</code>, <code>rebaseline()</code>,
+      <code>motorTurnLeft()</code>: some are not called by today's routes, but all are route helpers
+      in the list.</li>
+</ul>
+
+<h2>Suggested, not done</h2>
+<p>Each of these would make the code simpler still, but would change what the robot does, when it
+does it, or what it reports, even if only slightly. They need a decision and a test on the robot.</p>
+<table>
+  <tr><th>Idea</th><th>Why it was left alone</th></tr>
+  <tr><td>One <code>driveSpin()</code> call in <code>driveEdge</code>, with the intake started by a separate <code>startIntake()</code>.</td>
+      <td>Today the wheels and the intake start under one lock. Splitting it would let a stop touch land between the two. Harmless, but not the same.</td></tr>
+  <tr><td>Make all three drives end the same way (note the end heading, brake, record).</td>
+      <td><code>driveStraight</code> reads the end heading before braking, <code>driveEdge</code> after, and <code>driveFast</code> doesn't record one at all (after a <code>driveFast</code>, row 7 of the report still shows the drive before it). Making them match would change <code>e</code> / <code>n</code> on the report.</td></tr>
+  <tr><td><code>finishRun()</code> lets every motor go loose twice at the end of a match (once in <code>endMatch()</code>, once after the report is drawn). Do it once.</td>
+      <td>Removing either one changes when the motors are released compared with drawing the screen. The second one does nothing to motors that are already loose, so it is safe to tidy after a test.</td></tr>
+  <tr><td>Read the wheel positions once in <code>recordDrive()</code> and use the same numbers for L / R and for the short-drive check.</td>
+      <td>The original reads them twice, a moment apart, while the robot is still braking. Kept as it was, so <code>d</code> counts exactly as before.</td></tr>
+  <tr><td>One "wait until the motor stalls" helper for the lift raise, the slingshot retract and the retract after a stop touch.</td>
+      <td>They differ on purpose: the lift needs 5 slow readings in a row and uses the size of the speed; the slingshot stops at the first slow reading and uses the signed speed; the after-stop retract uses one timer for spin-up and timeout. One helper would change at least one of them.</td></tr>
+  <tr><td>One helper for the "wait until the move is done" loops in <code>liftTo()</code> and <code>motorTurn()</code>.</td>
+      <td>Different timeouts and different things counted (<code>l</code> versus <code>t</code>).</td></tr>
+  <tr><td>Merge the two battery / distance lines on the READY screen into one <code>print</code>.</td>
+      <td>The two lines pad with a different number of spaces; merging would change what is on the screen by a character or two.</td></tr>
+  <tr><td>Remove <code>t.clear()</code> after every <code>timer t;</code>.</td>
+      <td>Probably not needed (a new timer should start at 0), but that can't be confirmed without the robot.</td></tr>
+  <tr><td>Clean up the settings comments further and regroup inside the blocks.</td>
+      <td>The settings blocks were copied line for line (only their order changed) so that no value could be mistyped.</td></tr>
+  <tr><td>Use <code>fabs()</code> in the slingshot stall test, as the lift does.</td>
+      <td>That is a behaviour change, not a tidy-up.</td></tr>
+</table>
+
+<h2>How we checked</h2>
+<div class="ok"><b>Result:</b> syntax check passes with no errors and no warnings; all 77 constants
+identical; the routes identical; 64 functions identical in code; the other 20 that exist in both
+differ only in the ways listed above (or only in where a line wraps).</div>
+<ul>
+  <li><b>Syntax check.</b> <code>clang++ -std=c++11 -fsyntax-only -Wall -Wextra -Wformat=2</code>
+      against a stand-in <code>vex.h</code> that only declares the VEX calls
+      <code>sling_auto</code> already uses. No errors, no warnings. So the neat program uses no VEX
+      call, type or enum value that the original doesn't. This is not a real VEX build.</li>
+  <li><b>Generated section.</b> The first 68 lines are byte-for-byte the same. All other fields of
+      the <code>.iqcpp</code> file (robot configuration, slot, versions) are identical, and the code
+      read back out of the new file matches what was written.</li>
+  <li><b>Constants check</b> (a script that pulls every top-level <code>const</code> name, type and
+      value out of both files):
+<pre><code>CONSTANTS: source 77, neat 77
+  missing in neat: none
+  extra in neat: none
+  changed type or value: none
+  RESULT: PASS, all 77 identical</code></pre></li>
+  <li><b>Routes.</b> The bodies of <code>routeL4</code>, <code>l3FetchAndShoot</code>,
+      <code>routeL3</code>, <code>testDrive</code> and <code>testTurn</code>, and the
+      <code>ROUTES</code> table, are identical text. The helper list above the routes is the same.</li>
+  <li><b>Helper signatures.</b> 28 route helpers compared (names, arguments, default values): all
+      identical.</li>
+  <li><b>Screen text.</b> All 47 quoted strings in our code (screen formats, messages, route names)
+      are the same set in both files.</li>
+  <li><b>Function by function.</b> A script compared the code of every function, ignoring comments
+      and the renames in the table above. 64 are identical. The other 20 were read side by side
+      against the original; every difference is one of the changes described in this page.</li>
+  <li><b>Motor commands.</b> Every line that commands a motor was listed from both files. The only
+      differences are the ones described: the drive spins moved into <code>driveSpin</code>, the
+      duplicate coast-all and lift-start lines merged.</li>
+  <li><b>Paths traced by hand</b> through the new code, against the original:
+    <ul>
+      <li><i>A normal match, L4 then L3.</i> Touch: clock starts, report cleared, flags reset,
+          worker starts <code>routeL4</code>. Route ends: worker waits for any retract, records the
+          end time, coasts all motors and publishes <code>workerDone</code>. Main shows the report,
+          coasts, beeps twice, LED purple blinking. Next touch runs L3 with the clock still
+          running.</li>
+      <li><i>Stop touch during L3.</i> <code>requestStop()</code> notes the time, sets STOPPING and
+          calls <code>cancelRun()</code> (flag set and all motors coasted under the lock). Every
+          helper returns at its next check, the <code>while (!isCanceled())</code> loop ends, the
+          background tasks stop commanding motors. Main then runs
+          <code>retractShooterAfterStop()</code> (shooter down until stall, a new touch stops it),
+          ends the match because L3 is the last route, and shows STOPPED.</li>
+      <li><i>Time up during L3.</i> <code>handleTimeUp()</code> sets <code>timeUp</code> and calls
+          <code>requestStop()</code>. As above, but no shooter retract (it was not a touch), the
+          match time is capped at <code>MATCH_TIME_LIMIT_S</code>, the report shows TIME UP, no
+          beeps, and the next touch starts a new match from <code>FIRST_ROUTE</code>.</li>
+      <li><i>A jam during the reverse drive.</i> <code>watchIntake()</code> turns the check on;
+          after <code>INTAKE_SPINUP_MS</code> the intake task sees the intake slow for
+          <code>INTAKE_JAM_MS</code>, reverses it (only if the check is still on and the run isn't
+          stopped), counts <code>j</code>, waits <code>INTAKE_UNJAM_MS</code>, and runs it forward
+          again, all while <code>driveEdge</code> carries on. <code>stopIntakeAndWatch()</code>
+          turns the check off and stops the intake under one lock.</li>
+    </ul></li>
+</ul>
+
+<h2>What to test on the robot</h2>
+<p>Run <code>sling_auto</code> first if you want a fresh comparison, then <code>sling_auto_neat</code>.</p>
+<ul class="check">
+  <li>It builds in VEXcode with no errors. (One thing the real compiler sees for the first time: the <code>Report</code> struct gives its fields starting values inside the struct. That is standard C++11, but it is new to this program.)</li>
+  <li>Start-up: CALIBRATING with a red LED, then READY, one long tone, green LED.</li>
+  <li>READY screen: push the robot by hand. Rot, L and R change the right way; the battery / distance / optical row updates; the check button zeroes Rot, L and R.</li>
+  <li>L4 runs as it does in <code>sling_auto</code>: same path, both bags scored, white LED while running.</li>
+  <li>After L4: report screen, two beeps, purple blinking LED, row 2 says NEXT L3 with the clock running. Check button goes to READY, which shows the clock on row 7.</li>
+  <li>L3: intake on and lift up at the start; rides the left wall; bag 1, bag 2, then loops on the loader; the shooter goes back down while the robot drives off.</li>
+  <li>Time up during L3: everything stops at 59.5 s, all motors loose, report says TIME UP, no beeps. The next touch starts a new match with L4.</li>
+  <li>Stop touch during L4: stops at once, the screen says "Shooter down" while the shooter is driven down, then the report says STOPPED, two beeps, and the next touch runs L3.</li>
+  <li>Stop touch during L3: stops at once, "Shooter down", the shooter retracts, then the report (row 2 says MATCH, no beeps, all motors loose). A second touch during the retract stops the retract.</li>
+  <li>Stop touch while the lift is still rising at the start of L3: the lift stops and does not start again.</li>
+  <li>Report numbers look normal: split times on rows 3-4; <code>t b d l s w</code> on row 5; <code>h L R j</code> on row 6; <code>e n s</code> on row 7. They should all start from 0 on every run.</li>
+  <li>Jam check: hold a bag in the intake during the reverse drive. The intake backs off and runs forward again, and <code>j</code> goes up.</li>
+  <li><code>FIRST_ROUTE = 1</code>: the first touch runs L3 (purple blinking LED on READY).</li>
+  <li><code>RUN_MODE = MODE_TEST_DRIVE</code>: drives 500 mm; <code>MODE_TEST_TURN</code>: turns right 90 degrees and the report's <code>h</code> shows it. Set <code>RUN_MODE</code> back to <code>MODE_ROUTE</code> afterwards.</li>
+  <li>Touch held down through a state change does not count as a second touch.</li>
+</ul>
+
+</body>
+</html>

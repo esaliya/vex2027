@@ -13,6 +13,8 @@ VEX IQ (2nd gen) robot code, written in VEXcode IQ.
 | `pneu_drive/current_pneu.iqblocks` | Pneumatic robot driver control (Blocks) | 1 |
 | `pneu_drive/original_penumatric.iqblocks` | Original pneumatic driver control (Blocks) | 1 |
 | `sling_auto/sling_auto.iqcpp` | Sling robot autonomous (C++) | 8 |
+| `sling_auto/sling_auto_neat.iqcpp` | Tidier `sling_auto` without the time reporting (no report screen, times, counters or test modes); the one to run (C++) | 8 |
+| `sling_auto/3Y_sling_auto_neat.iqcpp` | Copy of `sling_auto_neat` being tuned: L4 with three bags, sensor turns, one-speed `driveStraight` that stops when stuck, lift that eases into the top and holds (C++) | 8 |
 | `sling_auto_kids/sling_auto_l3.iqcpp` | Practice copy of `sling_auto`: blank L3 route to fill in with simple motor functions (C++) | 6 |
 | `sling_auto_kids/sling_auto_l4.iqcpp` | Practice copy of `sling_auto`: blank L4 route to fill in with simple motor functions (C++) | 7 |
 | `sling_auto_kids/sling_auto_l3_basic.iqcpp` | Same blank L3 route, to fill in with VEX motor commands directly (`spinFor`, `spin`, ...), to compare with the helpers (C++) | 3 |
