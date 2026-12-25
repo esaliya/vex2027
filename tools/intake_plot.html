@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Intake test plot</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#191919;--ink2:#666;--grid:#e6e6e6;--line:#257de0;--mark:#f47230;--seen:#00b894}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#383838;--line:#338ced;--mark:#e76624;--seen:#00a888}}
+body{background:var(--bg);color:var(--ink);font:15px system-ui,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:20px 0 2px}p{margin:6px 0;color:var(--ink2)}
+textarea{width:100%;height:90px;box-sizing:border-box;font:12px ui-monospace,monospace}
+.row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0}
+#verdict{font-size:17px;color:var(--ink)}#problem{color:var(--ink);font-weight:600}
+.key{display:inline-block;width:14px;height:12px;margin-right:5px;vertical-align:-1px}
+svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--ink2);font-size:12px}
+table{border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}td,th{padding:4px 14px 4px 0;text-align:right;border-bottom:1px solid var(--grid)}
+#tip{position:fixed;pointer-events:none;background:var(--bg);border:1px solid var(--grid);padding:6px 10px;border-radius:4px;display:none;font-size:13px;white-space:pre}
+</style></head><body>
+<h1>Intake test plot</h1>
+<p>Load the text saved from VEXcode's Print Console, or paste it here. Nothing leaves this computer.</p>
+<div class="row"><input type="file" id="file" aria-label="Recording file">
+<label>Averaging window <select id="win"><option>50</option><option selected>100</option><option>200</option><option>300</option></select> ms</label></div>
+<textarea id="text" aria-label="Recording text" placeholder="BEGIN intake_test ..."></textarea>
+<p id="problem" role="status"></p><div id="out" hidden>
+<p id="verdict"></p><p id="info"></p>
+<div class="row"><span><i class="key" style="background:var(--mark);opacity:.35"></i>F-Up held: bag in the intake</span>
+<span><i class="key" style="background:var(--seen)"></i>Shooter sensor sees a bag</span>
+<span><i class="key" style="height:0;border-top:2px dashed var(--ink2);vertical-align:4px"></i>Limit halfway between empty and bags (when they separate)</span></div>
+<div id="charts"></div><h2>Each marked bag</h2><div id="table"></div></div><div id="tip"></div>
+<script>
+// Reads the LAST recording in the text. Returns {rows, problem}.
+function parse(text){
+  const at=text.lastIndexOf('BEGIN intake_test');
+  if(at<0) return {rows:[],problem:'No recording found: the text must include the BEGIN line.'};
+  const expected=+(text.slice(at).match(/^BEGIN intake_test 1 (\d+)/)||[])[1];
+  const rows=[];
+  for(const line of text.slice(at).split(/\r?\n/)){
+    if(!/^\s*\d+(,-?\d+){5}\s*$/.test(line)) continue;
+    const [n,ms,deg,rpm,ma,f]=line.split(',').map(Number);
+    rows.push({n,ms,deg:deg/10,rpm:rpm/10,amp:ma/1000,mark:!!(f&1),seen:!!(f&2),fwd:(f&12)===4,others:!!(f&16)});
+  }
+  let problem='';
+  if(!(expected===rows.length)) problem=`Lines are missing: got ${rows.length} of ${expected||'?'}. Press check on the Brain to print again.`;
+  return {rows,problem};
+}
+// Runs of rows where test(row) is true, joined across short gaps.
+function runs(rows,test,joinMs){
+  const r=[];
+  for(const x of rows) if(test(x)){const l=r[r.length-1]; if(l&&x.ms-l.to<=joinMs) l.to=x.ms; else r.push({from:x.ms,to:x.ms});}
+  return r;
+}
+function analyse(rows,win){
+  // Long runs have readings further apart: the window must span a few of them.
+  const step=(rows[rows.length-1].ms-rows[0].ms)/(rows.length-1); win=Math.max(win,Math.ceil(step*2.5));
+  // Trailing window: only what the robot itself would know at that moment.
+  let a=0,ampSum=0,rpmSum=0,fwdSince=null;
+  rows.forEach((x,i)=>{
+    ampSum+=x.amp; rpmSum+=x.rpm;
+    while(rows[a].ms<x.ms-win){ampSum-=rows[a].amp;rpmSum-=rows[a].rpm;a++;}
+    const dt=x.ms-rows[a].ms,k=i-a+1;
+    x.progress=dt>=win*.6?(x.deg-rows[a].deg)/dt*100:null;
+    x.rpmAvg=rpmSum/k; x.ampAvg=ampSum/k;
+    if(!x.fwd) fwdSince=null; else if(fwdSince===null) fwdSince=x.ms;
+    x.steady=fwdSince!==null&&x.ms-fwdSince>=500+win&&x.progress!==null;
+  });
+  const bags=runs(rows,x=>x.mark,200), seen=runs(rows,x=>x.seen,50);
+  // The driver's thumb is not exact: 0.3 s around a mark counts as the bag,
+  // and up to 1 s around it doesn't count as empty.
+  const near=(x,pad)=>bags.some(b=>x.ms>=b.from-pad&&x.ms<=b.to+pad);
+  const free=rows.filter(x=>x.steady&&!x.seen&&!near(x,1000));
+  const measures=[
+    {key:'progress',name:'Motor progress',unit:'degrees per 100 ms',dir:-1,digits:1},
+    {key:'rpmAvg',name:'Speed the motor reports',unit:'rpm',dir:-1,digits:0},
+    {key:'ampAvg',name:'Motor current',unit:'A',dir:1,digits:2}];
+  // Each measure's "worst" is its lowest progress/speed, or highest current.
+  const worst=(list,m)=>list.length?list.reduce((w,x)=>m.dir*x[m.key]>m.dir*w?x[m.key]:w,list[0][m.key]):null;
+  for(const b of bags) b.rows=rows.filter(x=>x.steady&&x.ms>=b.from-300&&x.ms<=b.to+300);
+  const usable=bags.filter(b=>b.rows.length);
+  for(const m of measures){
+    m.free=worst(free,m); m.typical=free.length?free.map(x=>x[m.key]).sort((p,q)=>p-q)[free.length>>1]:null;
+    for(const b of usable) b[m.key]=worst(b.rows,m);
+    m.hits=m.free===null?0:usable.filter(b=>m.dir*b[m.key]>m.dir*m.free).length;
+    m.clear=usable.length>0&&m.free!==null&&m.hits===usable.length;
+    if(m.clear){const weakest=m.dir*Math.min(...usable.map(b=>m.dir*b[m.key])); m.limit=(m.free+weakest)/2;
+      m.margin=Math.abs(weakest-m.free)/Math.max(Math.abs(m.typical),1e-9);}
+  }
+  return {bags,usable,seen,free,measures,step,win};
+}
+if(typeof document!=='undefined'){
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent,text){const e=tag==='svg'||parent instanceof SVGElement?document.createElementNS(NS,tag):document.createElement(tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]); if(text!==undefined)e.textContent=text; if(parent)parent.append(e); return e;}
+function verdict(r){
+  if(!r.usable.length) return 'No bags marked while the intake was running forward: hold F-Up while a bag is in the intake.';
+  if(!r.free.length) return 'No empty running to compare with: leave the intake empty for the first 5 s.';
+  const n=r.usable.length, good=r.measures.filter(m=>m.clear).sort((a,b)=>b.margin-a.margin);
+  const few=n<10?` Only ${n} bag${n>1?'s':''} so far: aim for 10 or more before trusting it.`:'';
+  if(good.length){const m=good[0];return `${m.name} separates all ${n} marked bags from empty running. Try: bag when ${m.dir<0?'below':'above'} ${m.limit.toFixed(m.digits)} ${m.unit}.${few}`;}
+  const m=r.measures.slice().sort((a,b)=>b.hits-a.hits)[0];
+  return `No measure separates every bag. Best: ${m.name.toLowerCase()}, with ${m.hits} of ${n} bags outside the empty range.${few}`;
+}
+function draw(){
+  const {rows,problem}=parse($('text').value); $('problem').textContent=$('text').value.trim()?problem:'';
+  $('out').hidden=rows.length<2; if(rows.length<2) return;
+  const r=analyse(rows,+$('win').value); $('verdict').textContent=verdict(r);
+  $('info').textContent=`${Math.round(rows[rows.length-1].ms/1000)} s recorded, a reading every ${Math.round(r.step)} ms, averaged over ${r.win} ms.`;
+  $('charts').replaceChildren(); const W=1060,H=190,L=48,R=10,T=12,B=24,end=rows[rows.length-1].ms;
+  const X=t=>L+(W-L-R)*t/end, hairs=[];
+  for(const m of r.measures){
+    el('h2',{},$('charts'),`${m.name} (${m.unit})`);
+    const v=rows.map(x=>x[m.key]).filter(x=>x!==null); let lo=Math.min(0,...v),hi=Math.max(...v)*1.08||1;
+    const Y=y=>T+(H-T-B)*(hi-y)/(hi-lo), svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':m.name+' over time'},$('charts'));
+    const raw=(hi-lo)/4,p=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(k=>k*p).find(k=>k>=raw);
+    for(const b of r.bags) el('rect',{x:X(b.from),width:Math.max(2,X(b.to)-X(b.from)),y:T,height:H-T-B,fill:'var(--mark)',opacity:.28},svg);
+    for(const s of r.seen) el('rect',{x:X(s.from),width:Math.max(2,X(s.to)-X(s.from)),y:T-8,height:5,fill:'var(--seen)'},svg);
+    for(let y=Math.ceil(lo/step)*step;y<=hi;y+=step){el('line',{x1:L,x2:W-R,y1:Y(y),y2:Y(y),stroke:'var(--grid)'},svg);
+      el('text',{x:L-6,y:Y(y)+4,'text-anchor':'end'},svg,+y.toFixed(3));}
+    const tick=[1,5,10,30,60,120,300,600].find(k=>end/1000/k<=15)||1800;
+    for(let s=0;s<=end/1000;s+=tick) el('text',{x:X(s*1000),y:H-7,'text-anchor':'middle'},svg,s+' s');
+    let d='',pen='M'; rows.forEach(x=>{if(x[m.key]===null){pen='M';return;} d+=pen+X(x.ms).toFixed(1)+' '+Y(x[m.key]).toFixed(1);pen='L';});
+    el('path',{d,fill:'none',stroke:'var(--line)','stroke-width':2,'stroke-linejoin':'round'},svg);
+    if(m.clear) el('line',{x1:L,x2:W-R,y1:Y(m.limit),y2:Y(m.limit),stroke:'var(--ink2)','stroke-width':2,'stroke-dasharray':'6 5'},svg);
+    hairs.push(el('line',{y1:T,y2:H-B,stroke:'var(--ink2)',visibility:'hidden'},svg));
+    svg.onpointermove=e=>{const box=svg.getBoundingClientRect(),t=((e.clientX-box.left)/box.width*W-L)/(W-L-R)*end;
+      const x=rows.reduce((q,z)=>Math.abs(z.ms-t)<Math.abs(q.ms-t)?z:q);
+      hairs.forEach(h=>{h.setAttribute('x1',X(x.ms));h.setAttribute('x2',X(x.ms));h.setAttribute('visibility','visible');});
+      $('tip').textContent=`${(x.ms/1000).toFixed(2)} s\n`+r.measures.map(q=>`${x[q.key]===null?'-':x[q.key].toFixed(q.digits)} ${q.unit}`).join('\n')
+        +(x.mark?'\nbag marked':'')+(x.seen?'\nshooter sensor sees a bag':'')+(x.others?'\nother motors running':'');
+      $('tip').style.display='block'; $('tip').style.left=Math.min(e.clientX+14,innerWidth-230)+'px'; $('tip').style.top=e.clientY+14+'px';};
+    svg.onpointerleave=()=>{hairs.forEach(h=>h.setAttribute('visibility','hidden'));$('tip').style.display='none';};
+  }
+  $('table').replaceChildren(); const t=el('table',{},$('table'));
+  const line=(tag,cells)=>{const tr=el('tr',{},t);cells.forEach(c=>el(tag,{},tr,c));}, f=(m,v)=>v==null?'-':v.toFixed(m.digits);
+  line('th',['','Marked',...r.measures.map(m=>`${m.dir<0?'Lowest':'Highest'} ${m.unit}`)]);
+  line('td',['Empty, typical','',...r.measures.map(m=>f(m,m.typical))]);
+  line('td',['Empty, worst','',...r.measures.map(m=>f(m,m.free))]);
+  r.bags.forEach((b,i)=>line('td',['Bag '+(i+1),`${(b.from/1000).toFixed(1)}-${(b.to/1000).toFixed(1)} s`,...r.measures.map(m=>f(m,b[m.key]))]));
+}
+$('text').oninput=$('win').onchange=draw;
+$('file').onchange=async e=>{const f=e.target.files[0]; if(f){$('text').value=await f.text();draw();}};
+}
+</script></body></html>

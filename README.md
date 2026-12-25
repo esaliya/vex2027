@@ -6,21 +6,12 @@ VEX IQ (2nd gen) robot code, written in VEXcode IQ.
 
 | File | What it is | Brain slot |
 | --- | --- | --- |
-| `lift_auto/lift_auto.iqcpp` | Lift robot autonomous (C++) | 2 |
-| `lift_auto/lift_auto_comp.iqcpp` | Lift robot autonomous, competition copy (C++) | 8 |
-| `lift_drive/current_lift.iqcpp` | Lift robot driver control (C++) | 2 |
-| `lift_drive/original_lift.iqblocks` | Original lift driver control (Blocks) | 2 |
-| `pneu_drive/current_pneu.iqblocks` | Pneumatic robot driver control (Blocks) | 1 |
-| `pneu_drive/original_penumatric.iqblocks` | Original pneumatic driver control (Blocks) | 1 |
 | `sling_auto/sling_auto.iqcpp` | Sling robot autonomous (C++) | 8 |
-| `sling_auto/sling_auto_neat.iqcpp` | Tidier `sling_auto` without the time reporting (no report screen, times, counters or test modes); the one to run (C++) | 8 |
-| `sling_auto/3Y_sling_auto_neat.iqcpp` | Copy of `sling_auto_neat` being tuned: L4 with three bags, sensor turns, one-speed `driveStraight` that stops when stuck, lift that eases into the top and holds (C++) | 8 |
-| `sling_auto_kids/sling_auto_l3.iqcpp` | Practice copy of `sling_auto`: blank L3 route to fill in with simple motor functions (C++) | 6 |
-| `sling_auto_kids/sling_auto_l4.iqcpp` | Practice copy of `sling_auto`: blank L4 route to fill in with simple motor functions (C++) | 7 |
-| `sling_auto_kids/sling_auto_l3_basic.iqcpp` | Same blank L3 route, to fill in with VEX motor commands directly (`spinFor`, `spin`, ...), to compare with the helpers (C++) | 3 |
-| `sling_auto_kids/sling_auto_l4_basic.iqcpp` | Same blank L4 route, to fill in with VEX motor commands directly, to compare with the helpers (C++) | 4 |
+| `sling_auto/2Y_sling_auto.iqcpp` | Tidier `sling_auto` without the time reporting (no report screen, times, counters or test modes); the one to run (C++) | 8 |
+| `sling_auto/3Y_sling_auto_neat.iqcpp` | Older copy of `2Y_sling_auto`, before bag detection: L4 with three bags, sensor turns, one-speed `driveStraight` that stops when stuck, lift that eases into the top and holds (C++) | 8 |
+| `sling_auto/3Y_sling_auto.iqcpp` | `3Y_sling_auto_neat` plus bag detection in L4: creeps a bit further when the intake motor's current shows no bag was taken (C++) | 8 |
+| `sling_auto/test_intake.iqcpp` | Sling robot intake test: drive around picking up bags while it records the intake motor, then plot it with `tools/intake_plot.html` (C++) | 5 |
 | `sling_drive/sling_drive.iqcpp` | Sling robot driver control (C++) | 1 |
-| `teaching/basics.iqcpp` | Starter project for the C++ intro slides: just the brain and `Motor1` on port 1, empty `main()` (C++) | 5 |
 | `sling_drive/sling_drive.iqblocks` | Sling robot driver control (Blocks) | 1 |
 
 Slots are numbered as VEXcode shows them (1 to 8). The project file stores one
@@ -93,26 +84,6 @@ version it already had. Run the script (and reload) again whenever
   from git and is read-only.
 - **Terminal:** `git diff` and `git log -p` show C++ changes. `git diff --stat`
   still counts each `.iqcpp` file as one line.
-
-## Running `lift_auto_comp` on the robot
-
-The TouchLED shows what the robot is doing, and a press does the next step:
-
-| LED | Meaning | Press |
-| --- | --- | --- |
-| Blue | Calibrating the inertial sensor (about 2 s); keep the robot still | Ignored |
-| Green | Ready | Starts the run |
-| Orange | Running | Stops the run |
-| Red | Run finished; the screen shows the time report | Starts the next run |
-| Red | Run stopped with the TouchLED; the screen shows the time report | Recalibrates (blue, then green) |
-
-- The program calibrates the sensor when it starts (blue for about 2 s), so
-  wait for green before the first run, and don't touch the robot meanwhile.
-- Presses within 0.5 s of an LED change are ignored when starting a run or
-  recalibrating, so a double tap can't start a run by accident. A press while
-  the robot is running always stops it at once.
-- The joystick drives the robot when the LED is green or red, but not while it
-  is blue or orange.
 
 ## Running `sling_auto` on the robot
 
