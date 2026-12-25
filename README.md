@@ -6,10 +6,8 @@ VEX IQ (2nd gen) robot code, written in VEXcode IQ.
 
 | File | What it is | Brain slot |
 | --- | --- | --- |
-| `sling_auto/sling_auto.iqcpp` | Sling robot autonomous (C++) | 8 |
-| `sling_auto/2Y_sling_auto.iqcpp` | Tidier `sling_auto` without the time reporting (no report screen, times, counters or test modes); the one to run (C++) | 8 |
-| `sling_auto/3Y_sling_auto_neat.iqcpp` | Older copy of `2Y_sling_auto`, before bag detection: L4 with three bags, sensor turns, one-speed `driveStraight` that stops when stuck, lift that eases into the top and holds (C++) | 8 |
-| `sling_auto/3Y_sling_auto.iqcpp` | `3Y_sling_auto_neat` plus bag detection in L4: creeps a bit further when the intake motor's current shows no bag was taken (C++) | 8 |
+| `sling_auto/2Y_sling_auto.iqcpp` | Sling robot autonomous: L4, then L3 (C++) | 8 |
+| `sling_auto/3Y_sling_auto.iqcpp` | `2Y_sling_auto` with three bags in L4 and bag detection: creeps a bit further when the intake motor's current shows no bag was taken (C++) | 8 |
 | `sling_auto/test_intake.iqcpp` | Sling robot intake test: drive around picking up bags while it records the intake motor, then plot it with `tools/intake_plot.html` (C++) | 5 |
 | `sling_drive/sling_drive.iqcpp` | Sling robot driver control (C++) | 1 |
 | `sling_drive/sling_drive.iqblocks` | Sling robot driver control (Blocks) | 1 |
@@ -85,39 +83,31 @@ version it already had. Run the script (and reload) again whenever
 - **Terminal:** `git diff` and `git log -p` show C++ changes. `git diff --stat`
   still counts each `.iqcpp` file as one line.
 
-## Running `sling_auto` on the robot
+## Running `2Y_sling_auto` and `3Y_sling_auto` on the robot
 
 A TouchLED on port 2 starts and stops runs, and its colour shows the state.
-The screen shows it too.
 
-| Screen | TouchLED | Press |
+| State | TouchLED | Press |
 | --- | --- | --- |
 | CALIBRATING (about 2 s); keep the robot still | Red | Ignored |
-| READY, next route L4; one long note after calibrating | Green | Starts L4 at once |
-| Report after L4, two beeps: put the robot in place for L3 | Purple, blinking | Starts L3 at once |
-| RUNNING (L4 or L3) | White | Stops the run at once |
-| Report after the match (L3 done or time up) | Green | Starts a new match (L4) |
+| READY, next route L4 | Green | Starts L4 at once |
+| L4 ended, two beeps: put the robot in place for L3 | Purple, blinking | Starts L3 at once |
+| Running a route | White | Stops the run at once |
+| Match over (L3 done or time up) | Green | Starts a new match (L4) |
 | Inertial error | Red, blinking | Recalibrates |
 
 - The routes run in order, one per press: L4 (`routeL4()`), then L3
-  (`routeL3()`), then L4 again. When a run ends, finished or stopped, the
-  robot beeps twice: put it in place for the next route and press. The report
-  shows which route is next. To practise L3 on its own, set `FIRST_ROUTE` to 1.
-- Match clock: the first press of a match starts a clock, shown on the
-  screen. The match ends when L3 (the last route) ends, or when the clock
-  reaches `MATCH_TIME_LIMIT_S` (59.5 s): then everything stops at once, even
-  mid-route. L3 keeps fetching bags from the loader until then. At the end of
-  a match every motor goes loose (coast), the report shows `MATCH` or `TIME
-  UP` with the time, and the next press starts a new match from L4.
-- Whenever a run ends (finished, stopped with a touch, or out of time), every
-  motor goes loose: the robot rolls to a stop and the lift drops.
+  (`routeL3()`), then L4 again. To practise L3 on its own, set `FIRST_ROUTE`
+  to 1.
+- Match clock: the first press of a match starts a clock (not shown on the
+  screen). The match ends when L3 ends, or when the clock reaches
+  `MATCH_TIME_LIMIT_S`: then everything stops at once, even mid-route.
 - The lift position is counted from where the lift was when the program
   started, so start the program with the lift all the way down.
-- `RUN_MODE` at the top of the code picks what a run does: the routes,
-  a 500 mm drive test, or a 90 degree turn test. Use the tests
-  first to tune the robot (see the notes at the top of the code).
 - On the READY screen, the Brain's check button zeroes the readings. Then
   push the robot through a route step by hand (the wheels turn freely): the
-  screen shows the heading change and how far each wheel rolled, in mm. On the
-  report screen, the check button goes back to READY.
-- There is no joystick driving in `sling_auto`.
+  screen shows the heading change and how far each wheel rolled, in mm. After
+  a run, the check button goes back to READY.
+- There is no joystick driving in these programs.
+- The drive and turn tests (`RUN_MODE`) that the code comments mention are in
+  `sling_auto/sling_auto.iqcpp` on the `dec6-comp` branch.
