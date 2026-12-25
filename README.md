@@ -109,5 +109,3 @@ A TouchLED on port 2 starts and stops runs, and its colour shows the state.
   screen shows the heading change and how far each wheel rolled, in mm. After
   a run, the check button goes back to READY.
 - There is no joystick driving in these programs.
-- The drive and turn tests (`RUN_MODE`) that the code comments mention are in
-  `sling_auto/sling_auto.iqcpp` on the `dec6-comp` branch.
